@@ -14,7 +14,7 @@ A dark front page for Windows 10 and 11. It replaces the desktop, the taskbar an
 
 ## What it does
 
-- **Desktop:** four inked looks and ten calmer places, or your own picture or video. Widgets for Discord, Claude, music, clock, weather, habits, tasks, notes, countdown, water, moon, photos and PC health, each with an on/off switch.
+- **Desktop:** four inked looks and ten calmer places, or your own picture or video. Widgets for Discord, Claude, Antigravity, music, clock, weather, habits, tasks, notes, countdown, water, moon, photos and PC health, each with an on/off switch.
 - **Your card:** a profile card you can dress up: profile picture (pick, paste or drop one, then zoom and position it), name style, theme colours, banner, picture decoration, nameplate, frame and a drifting effect.
 - **Sound wave:** follows whatever your speakers are playing, along any edge of the screen or as a widget, in seven styles. The sound is measured and thrown away, never recorded.
 - **Top bar:** move the mouse to the top of the screen for music with synced words, messages, calls, a volume for every app, a focus timer, tasks, the last 24 things you copied, a shelf for files, and screen recording.
@@ -44,6 +44,8 @@ Shortcuts: the Windows key or Ctrl Alt Space opens Start, Ctrl Alt S opens setti
 - **Claude schedules** are read from `Downloads/Vigil/claude-tasks.json`:
 
       { "tasks": [ { "name": "Morning brief", "cron": "CRON_TZ=Europe/London 0 7 * * *" }, { "name": "One time", "at": "2027-02-01T09:00:00Z" } ] }
+- **Antigravity** connects by itself while the app or the IDE is open. The widget shows which agents are working, recent conversations and how much of each limit is left. Vigil reads the note Antigravity leaves in `~/.gemini` for its own windows and talks only to Antigravity on this PC. This is not an official Google interface, so an Antigravity update can break it. Versions too old to leave that note are not supported.
+- **Different accounts** are fine. Each app keeps its own sign-in, and two Antigravity accounts show side by side. Name them, such as Work and Personal, in Settings, Connections.
 
 ## What leaves your PC
 
@@ -56,6 +58,7 @@ The song title goes to LRCLIB for its words, your chosen city goes to Open-Meteo
 | `main.js` | windows and state |
 | `native/Bridge.cs` | talks to Windows: music, notifications, volume, windows, icons, the Windows key, the taskbar |
 | `lib/discord.js` | talks to the Discord app over its local pipe |
+| `lib/antigravity.js` | asks the Antigravity app on this PC about agents and limits |
 | `lib/logic.js` | the rules, with tests |
 | `ui/` | everything you see |
 

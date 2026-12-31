@@ -1,7 +1,7 @@
 'use strict';
 const { app, BrowserWindow, screen, ipcMain, globalShortcut, Tray, Menu, nativeImage, clipboard, ClipboardItem, shell, dialog, safeStorage, session, desktopCapturer } = require('electron');
 const fs = require('fs'), path = require('path'), os = require('os');
-const L = require('./lib/logic'), web = require('./lib/web'), { Bridge } = require('./lib/bridge'), { Discord } = require('./lib/discord');
+const L = require('./lib/logic'), web = require('./lib/web'), { Bridge } = require('./lib/bridge'), { Discord } = require('./lib/discord'), { Antigravity } = require('./lib/antigravity');
 const DEMO = process.argv.includes('--demo') || process.platform !== 'win32', WIN = process.platform === 'win32';
 // All of Vigil's windows are its own pages, so they can share one process instead of taking one each.
 app.commandLine.appendSwitch('process-per-site'); app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess');
@@ -24,7 +24,7 @@ const defaults = () => ({
     { id: 'w4', type: 'clock', side: 'l', x: 388, y: 60 }, { id: 'w5', type: 'discord', side: 'l', x: 388, y: 252 }, { id: 'w6', type: 'claude', side: 'l', x: 388, y: 776 }],
   habits: [{ id: 'h1', name: 'Move' }, { id: 'h2', name: 'Study' }, { id: 'h3', name: 'Sleep by 11' }], habitLog: {},
   tasks: [], notes: '', water: { day: '', n: 0, goal: 8 }, countdown: { name: 'New year', date: `${new Date().getFullYear() + 1}-01-01` }, photos: [],
-  pins: [], blocklist: ['YouTube', 'Instagram', 'TikTok', 'Reddit', 'Netflix'], focusMins: 25, breakMins: 5, discord: { clientId: '' }, board: { items: [], paper: 'plan' },
+  pins: [], blocklist: ['YouTube', 'Instagram', 'TikTok', 'Reddit', 'Netflix'], focusMins: 25, breakMins: 5, discord: { clientId: '' }, accounts: {}, board: { items: [], paper: 'plan' },
 });
 // Optional and never committed: your own starting settings, baked into a private build. See personal.example.json.
 const personal = () => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'personal.json'), 'utf8')); } catch { return {}; } };
@@ -33,7 +33,7 @@ const load = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(file(), 'u
 const write = () => { clearTimeout(saveTimer); saveTimer = null; fs.mkdirSync(path.dirname(file()), { recursive: true }); const t = file() + '.new'; fs.writeFileSync(t, JSON.stringify(S)); fs.renameSync(t, file()); };
 const save = () => { if (!saveTimer) saveTimer = setTimeout(write, 400); };
 
-const live = { demo: DEMO, media: null, lyrics: [], messages: [], call: null, audio: null, windows: [], dock: [], stats: null, clips: [], shelf: [], weather: null, front: {}, quiet: false, timer: null, status: {}, discord: { state: 'off' }, peek: null, desk: true, warm: false, edit: false, recording: false, micApps: [], friends: 0, claude: { open: false, tasks: [], news: [] } };
+const live = { demo: DEMO, media: null, lyrics: [], messages: [], call: null, audio: null, windows: [], dock: [], stats: null, clips: [], shelf: [], weather: null, front: {}, quiet: false, timer: null, status: {}, discord: { state: 'off' }, peek: null, desk: true, warm: false, edit: false, recording: false, micApps: [], friends: 0, claude: { open: false, tasks: [], news: [] }, antigravity: { state: 'closed', note: '', accounts: [] } };
 const wins = {};
 const all = () => Object.values(wins).filter(w => w && !w.isDestroyed());
 const push = p => { for (const w of all()) w.webContents.send('state', p); };
@@ -62,7 +62,9 @@ function layout() {
   ask('boxes', { dock: box(Math.min(940, b.width), 78, floor - 78), top: box(260, 40, b.y) }).catch(() => {});
 }
 // Listening costs little, but there is no point when nothing shows it.
-const hear = () => ask('sound.watch', { on: live.desk && !live.quiet && (S.sound.at !== 'off' || S.sound.pill || S.widgets.some(w => w.type === 'hum') || !!(wins.studio && !wins.studio.isDestroyed())) }).catch(() => {});
+const hear = () => { gaze(); return ask('sound.watch', { on: live.desk && !live.quiet && (S.sound.at !== 'off' || S.sound.pill || S.widgets.some(w => w.type === 'hum') || !!(wins.studio && !wins.studio.isDestroyed())) }).catch(() => {}); };
+// Antigravity is only asked while its widget is on the desktop or the settings are open.
+const gaze = () => { if (!DEMO) antigravity.watch(!live.quiet && (live.desk && S.widgets.some(w => w.type === 'antigravity') || !!(wins.studio && !wins.studio.isDestroyed()))); };
 const pin = () => { if (WIN && wins.desktop) ask('pin', { hwnd: hwnd(wins.desktop) }).catch(() => {}); };
 function start() {
   const over = { transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, skipTaskbar: true, alwaysOnTop: true };
@@ -94,7 +96,7 @@ function studio(page = 'looks') {
   live.page = page;
   open('studio', { width: w, height: h, x: b.x + Math.round((b.width - w) / 2), y: b.y + Math.round((b.height - h) / 2), minWidth: 820, minHeight: 560, title: 'Vigil', titleBarStyle: 'hidden', titleBarOverlay: WIN ? { color: '#00000000', symbolColor: '#ffffff', height: 40 } : false, icon: path.join(__dirname, 'assets', 'icon.png'), backgroundColor: '#15151c' })
     .once('ready-to-show', () => wins.studio.show());
-  wins.studio.on('closed', () => { wins.studio = null; });
+  gaze(); wins.studio.on('closed', () => { wins.studio = null; gaze(); });
 }
 
 /* The top bar and dock are see-through windows, so clicks must fall through the empty parts.
@@ -150,6 +152,9 @@ function claude() {
   const next = tasks.map(t => ({ name: t.name, next: t.paused ? null : t.cron ? L.nextRun(t.cron, now) : Date.parse(t.at) > now ? Date.parse(t.at) : 0 })).filter(t => t.next !== 0).sort((a, b) => (a.next || 9e15) - (b.next || 9e15));
   const v = { open, tasks: next, news: claudeNews }; if (JSON.stringify(v) !== JSON.stringify(live.claude)) set({ claude: v });
 }
+const antigravity = new Antigravity();
+antigravity.on('state', v => { if (JSON.stringify(v) !== JSON.stringify(live.antigravity)) set({ antigravity: v }); });
+antigravity.on('stopped', c => { if (S.peeks) peek({ kind: 'note', icon: 'orbit', title: c.title, text: 'Antigravity has finished or needs you.' }); });
 const readChat = f => { const k = L.chatApp(`${f.exe}`); if (k && hist.some(m => m.app === k.key && !m.read)) { hist = hist.map(m => m.app === k.key ? { ...m, read: true } : m); set({ messages: hist }); } };
 let peekTimer;
 function peek(p, ms = 6000) { clearTimeout(peekTimer); set({ peek: { ...p, key: Date.now() } }); peekTimer = setTimeout(() => set({ peek: null }), ms); }
@@ -290,6 +295,12 @@ const actions = {
   widget: (t, on) => { if (!on) return cfg({ widgets: S.widgets.filter(w => w.type !== t) }); if (S.widgets.some(w => w.type === t)) return; const high = screen.getPrimaryDisplay().bounds.height, spot = { track: { id: 'w' + Date.now(), type: t, side: 'c', x: 0, y: high - 400 }, hum: { id: 'w' + Date.now(), type: t, side: 'c', x: 0, y: high - 540 } }[t] || defaults().widgets.find(w => w.type === t), n = S.widgets.filter(w => w.side === 'l' && w.x > 700).length; cfg({ widgets: [...S.widgets, spot || { id: 'w' + Date.now(), type: t, side: 'l', x: 736 + (n % 2) * 40, y: 72 + n * 130 }] }); },
   openFriends: () => { friendIds.forEach(i => gone.add(i)); friendIds.clear(); set({ friends: 0 }); shell.openExternal('discord://-/channels/@me'); },
   openClaude: () => { claudeNews = claudeNews.map(m => ({ ...m, read: true })); claude(); shell.openExternal('claude:'); },
+  openAntigravity: async name => {
+    const w = live.windows.filter(x => /antigravity/i.test(`${x.exe} ${x.aumid}`)), ide = /IDE/.test(name || ''), hit = w.find(x => /antigravity ide/i.test(`${x.exe} ${x.aumid}`) === ide) || w[0];
+    if (hit) return ask('window.show', { hwnd: hit.hwnd });
+    const l = (await actions.apps() || []).filter(a => /^(google )?antigravity/i.test(a.name)), a = l.find(x => /IDE/i.test(x.name) === ide) || l[0]; if (!a) throw new Error('Antigravity is not installed on this PC.'); return launch(a.id);
+  },
+  account: (k, tag) => { const c = { ...S.accounts }, v = String(tag || '').trim().slice(0, 24); if (v) c[k] = v; else delete c[k]; cfg({ accounts: c }); },
   faults: () => faults.slice(0, 5),
   weight: () => {
     const all = app.getAppMetrics(), mb = f => Math.round(all.filter(f).reduce((a, p) => a + (p.memory.privateBytes || p.memory.workingSetSize), 0) / 1024), own = live.stats || {};
@@ -315,7 +326,7 @@ const demo = DEMO ? require('./lib/demo') : null;
 
 app.on('second-instance', () => studio());
 app.on('window-all-closed', () => {});
-app.on('will-quit', () => { globalShortcut.unregisterAll(); if (saveTimer) write(); discord.stop(); if (bridge) bridge.stop(); });
+app.on('will-quit', () => { globalShortcut.unregisterAll(); if (saveTimer) write(); discord.stop(); antigravity.watch(false); if (bridge) bridge.stop(); });
 app.whenReady().then(() => {
   load();
   session.defaultSession.setPermissionRequestHandler((w, p, cb) => cb(p === 'media' || p === 'display-capture'));
