@@ -21,7 +21,7 @@ A dark front page for Windows 10 and 11. It replaces the desktop, the taskbar an
 - **Dock and Start:** your taskbar pins, open windows, real app icons, and a Start menu on the Windows key.
 - **Calls:** who is in your Discord call and who is talking, with mute, deafen and leave. WhatsApp calls can be muted, answered and left.
 - **A crow** who lives on the dock.
-- **Games first:** everything hides, stops drawing and lets go of the keyboard while a game is full screen.
+- **Games first:** everything hides and stops drawing while a game is full screen. The Windows key brings the dock and Start up over it, and closing Start puts you back in the game. Switch that off and Vigil lets go of the keyboard too.
 
 ## Build it
 

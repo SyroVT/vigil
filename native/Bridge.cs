@@ -92,7 +92,7 @@ static class Program {
     switch (S(m, "c")) {
       case "ping": return "pong";
       case "browsers": Media.Browsers = B(m, "on"); return true;
-      case "winkey": WinKey.Want = B(m, "on"); WinKey.Sync(quiet); return true;
+      case "winkey": WinKey.Want = B(m, "on"); WinKey.Games = B(m, "games"); WinKey.Sync(quiet); return true;
       case "media": return Media.Command(S(m, "a"), m.ContainsKey("pos") ? N(m, "pos") : 0);
       case "pin": Pin(H(m)); return true;
       case "taskbar": Taskbar(B(m, "hide")); return true;
@@ -105,6 +105,7 @@ static class Program {
       case "mic": Audio.MuteMaster(1, B(m, "on")); PollAudio(); return true;
       case "app.volume": Audio.SetApp(S(m, "app"), (float)N(m, "v")); return true;
       case "window.show": ShowWin(H(m)); return true;
+      case "window.back": return Back(H(m));
       case "window.min": Native.ShowWindow(H(m), 6); return true;
       case "window.close": Native.PostMessage(H(m), 0x10, IntPtr.Zero, IntPtr.Zero); return true;
       case "icon": return Icons.Best(S(m, "path"), S(m, "hwnd"), (int)N(m, "size"));
@@ -141,12 +142,15 @@ static class Program {
   }
 
   // ---- What is in front: fullscreen games mean Vigil goes silent.
+  static readonly string[] starts = { "startmenuexperiencehost.exe", "searchhost.exe", "searchapp.exe" };
   static void Front() {
     IntPtr h = Native.GetForegroundWindow();
     string cls = Native.Class(h), title = Native.Title(h);
     uint pid; Native.GetWindowThreadProcessId(h, out pid);
     bool shell = cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd" || cls == "XamlExplorerHostIslandWindow" || h == IntPtr.Zero;
-    bool mine = pid == ownerPid;
+    bool mine = pid == ownerPid; string exe = mine ? "vigil" : Native.ProcName(pid);
+    // Windows' own Start and search cover the whole screen without being a game, so the dock may come up with them.
+    bool start = !mine && Array.IndexOf(starts, (exe ?? "").ToLowerInvariant()) >= 0; shell |= start;
     bool full = false, max = false; int bottomGap = 9999;
     if (!shell && !mine) {
       Native.RECT r; Native.GetWindowRect(h, out r);
@@ -161,11 +165,11 @@ static class Program {
     }
     bool onDock, onTop; Cover(out onDock, out onTop);
     int q = 0; try { Native.SHQueryUserNotificationState(out q); } catch { }
-    if (q == 3) full = true;
+    if (q == 3 && !mine && !start) full = true;
     quiet = full; WinKey.Sync(full);
     // Explorer sometimes brings its taskbar back by itself.
     if (taskbarHidden) { IntPtr bar = Native.FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null); if (bar != IntPtr.Zero && Native.IsWindowVisible(bar)) Taskbar(true); }
-    Emit("front", D("title", title, "exe", mine ? "vigil" : Native.ProcName(pid), "hwnd", h.ToInt64().ToString(),
+    Emit("front", D("title", title, "exe", exe, "start", start, "hwnd", h.ToInt64().ToString(),
       "full", full, "max", max, "low", bottomGap < 90, "dock", onDock, "top", onTop, "shell", shell, "mine", mine));
   }
 
@@ -304,6 +308,12 @@ static class Program {
     if (!ok) throw new Exception("This screen does not allow colour changes (HDR usually blocks it)");
     warm = on;
   }
+  // Hands the keyboard back to a game after Start was closed over it. A game that put itself away stays away.
+  static bool Back(IntPtr h) {
+    if (!Native.IsWindowVisible(h) || Native.IsIconic(h)) return false;
+    if (Native.GetForegroundWindow() != h) { Native.SwitchToThisWindow(h, true); Native.SetForegroundWindow(h); }
+    return true;
+  }
   static void ShowWin(IntPtr h) {
     if (Native.IsIconic(h)) Native.ShowWindow(h, 9);
     Native.SwitchToThisWindow(h, true); Native.SetForegroundWindow(h);
@@ -368,12 +378,13 @@ static class W {
 }
 
 // ---- The Windows key. A tap on its own opens Vigil's Start; Win+E, Win+L and the rest are left exactly as they are.
-// The hook is taken out completely while a game is full screen.
+// Over a full-screen game it does the same, unless that is switched off: then the hook is taken out completely while the game runs.
+// It only listens to the keyboard. Nothing is ever put into the game or read from it.
 static class WinKey {
-  public static volatile bool Want; static Thread th; static uint tid; static bool down, lone; static Native.HookProc keep; static readonly object gate = new object();
+  public static volatile bool Want, Games; static Thread th; static uint tid; static bool down, lone; static Native.HookProc keep; static readonly object gate = new object();
   public static void Sync(bool gaming) {
     lock (gate) {
-      bool on = Want && !gaming;
+      bool on = Want && (Games || !gaming);
       if (on && th == null) { th = new Thread(Run); th.IsBackground = true; th.Priority = ThreadPriority.Highest; th.Start(); }
       else if (!on && th != null) { Native.PostThreadMessage(tid, 0x12, IntPtr.Zero, IntPtr.Zero); th = null; }
     }
