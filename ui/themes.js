@@ -11,6 +11,7 @@ const ADD = { sets: [], plate: {}, deco: {}, frame: {}, effect: {}, banner: {}, 
      looks: { id: {                  the same fields as LOOKS in scenes.js, plus:
        wall(c, w, h, rnd),           paints the wallpaper on a canvas, in place of `art` (a 2560x1440 file in assets/art)
        live,                         small flipbooks laid over `art`, see flips() below. They play when their svg gets the class go
+       hum,                          the sound wave's colour, the accent if left out
        font,                         the big lettering, a font-family you declare in css
        mark: { on, off },            replaces the little eye that counts things. SVG on a 40 x 26 page.
        band,                         the frame that edges the top bar and Start
