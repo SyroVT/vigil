@@ -33,10 +33,18 @@ const load = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(file(), 'u
 const write = () => { clearTimeout(saveTimer); saveTimer = null; fs.mkdirSync(path.dirname(file()), { recursive: true }); const t = file() + '.new'; fs.writeFileSync(t, JSON.stringify(S)); fs.renameSync(t, file()); };
 const save = () => { if (!saveTimer) saveTimer = setTimeout(write, 400); };
 
-const live = { demo: DEMO, media: null, lyrics: [], messages: [], call: null, audio: null, windows: [], dock: [], stats: null, clips: [], shelf: [], weather: null, front: {}, quiet: false, timer: null, status: {}, discord: { state: 'off' }, peek: null, desk: true, warm: false, edit: false, recording: false, micApps: [], friends: 0, claude: { open: false, tasks: [], news: [] } };
+const live = { demo: DEMO, screens: 1, media: null, lyrics: [], messages: [], call: null, audio: null, windows: [], dock: [], stats: null, clips: [], shelf: [], weather: null, front: {}, quiet: false, timer: null, status: {}, discord: { state: 'off' }, peek: null, desk: true, warm: false, edit: false, recording: false, micApps: [], friends: 0, claude: { open: false, tasks: [], news: [] } };
 const wins = {};
-const all = () => Object.values(wins).filter(w => w && !w.isDestroyed());
-const push = p => { for (const w of all()) w.webContents.send('state', p); };
+// Each monitor has its own desktop window. A game or a full window only quiets the desktop it is on, so the other monitor carries on.
+const MONITOR = { desktop: 1, island: 1, dock: 1, desktop2: 2 }, DESKS = ['desktop', 'desktop2'];
+const quietOn = n => live.quiet && L.covers(live.front.at, MONITOR[n]);
+function view(n, p) {
+  if (!MONITOR[n]) return p; const o = { ...p };
+  if ('front' in p) o.front = { ...p.front, max: !!p.front.max && L.covers(p.front.at, MONITOR[n]) };
+  if ('quiet' in p && DESKS.includes(n)) o.quiet = quietOn(n);
+  return o;
+}
+const push = p => { for (const [n, w] of Object.entries(wins)) if (w && !w.isDestroyed()) w.webContents.send('state', view(n, p)); };
 const set = p => { Object.assign(live, p); push(p); };
 const cfg = p => { Object.assign(S, p); save(); push({ cfg: S }); };
 
@@ -45,13 +53,26 @@ const bridge = DEMO ? null : new Bridge(path.join(__dirname, 'native', 'VigilBri
 const ask = (c, a) => bridge ? bridge.ask(c, a) : Promise.resolve(null);
 const hwnd = w => { const b = w.getNativeWindowHandle(); return (b.length === 8 ? b.readBigInt64LE() : b.readInt32LE()).toString(); };
 const ISLAND = { w: 780, h: 500 }, DOCK = { h: 330 };
-function open(name, o) {
+function open(name, o, page = name) {
   const w = new BrowserWindow({ show: false, frame: false, backgroundColor: '#00000000', ...o, webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, spellcheck: false, backgroundThrottling: name !== 'island' } });
   w.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   w.webContents.on('will-navigate', e => e.preventDefault());
-  w.loadFile(path.join(__dirname, 'ui', `${name}.html`)); wins[name] = w; return w;
+  w.loadFile(path.join(__dirname, 'ui', `${page}.html`)); wins[name] = w; return w;
+}
+// The main Windows monitor is monitor 1. Monitor 2 is the next one from the left.
+const second = () => { const m = screen.getPrimaryDisplay().id; return screen.getAllDisplays().filter(d => d.id !== m).sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y)[0] || null; };
+const real = b => { const r = WIN ? screen.dipToScreenRect(null, b) : b; return [r.x, r.y, r.x + r.width, r.y + r.height]; };
+const DESK = { focusable: false, thickFrame: false, roundedCorners: false, hasShadow: false, skipTaskbar: true, resizable: false, movable: false, enableLargerThanScreen: true, backgroundColor: '#101018' };
+const showDesk = n => { if (live.desk && !quietOn(n)) wins[n].showInactive(); pin(); };
+function monitors() {
+  const d = second(), had = wins.desktop2;
+  if (d && !had) { const w = open('desktop2', { ...DESK, ...d.bounds }, 'desktop'); w.once('ready-to-show', () => { if (wins.desktop2 === w) showDesk('desktop2'); }); }
+  if (!d && had) { delete wins.desktop2; had.destroy(); }
+  if (d) wins.desktop2.setBounds(d.bounds);
+  if (live.screens !== (d ? 2 : 1)) set({ screens: d ? 2 : 1 });
 }
 function layout() {
+  monitors();
   const b = screen.getPrimaryDisplay().bounds;
   if (wins.desktop) { wins.desktop.setBounds(b); pin(); }
   if (wins.island) wins.island.setBounds({ x: b.x + Math.round((b.width - ISLAND.w) / 2), y: b.y, width: ISLAND.w, height: ISLAND.h });
@@ -63,16 +84,17 @@ function layout() {
 }
 // Listening costs little, but there is no point when nothing shows it.
 const hear = () => ask('sound.watch', { on: live.desk && !live.quiet && (S.sound.at !== 'off' || S.sound.pill || S.widgets.some(w => w.type === 'hum') || !!(wins.studio && !wins.studio.isDestroyed())) }).catch(() => {});
-const pin = () => { if (WIN && wins.desktop) ask('pin', { hwnd: hwnd(wins.desktop) }).catch(() => {}); };
+const pin = () => { if (!WIN) return; for (const n of DESKS) { const d = n === 'desktop' ? screen.getPrimaryDisplay() : second(); if (wins[n] && d) ask('pin', { hwnd: hwnd(wins[n]), box: real(d.bounds) }).catch(() => {}); } };
 function start() {
   const over = { transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, skipTaskbar: true, alwaysOnTop: true };
-  open('desktop', { focusable: false, thickFrame: false, roundedCorners: false, hasShadow: false, skipTaskbar: true, resizable: false, movable: false, enableLargerThanScreen: true, backgroundColor: '#101018' });
+  open('desktop', DESK);
   open('island', over); open('dock', { ...over, focusable: false });
   open('start', { ...over, focusable: true }); wins.start.setAlwaysOnTop(true, 'pop-up-menu'); wins.start.on('blur', () => { shutAt = Date.now(); wins.start.hide(); });
   layout(); system(); hear(); fitWall();
   for (const n of ['island', 'dock']) { wins[n].setAlwaysOnTop(true, 'pop-up-menu'); wins[n].setIgnoreMouseEvents(true); }
-  for (const n of ['desktop', 'island', 'dock']) wins[n].once('ready-to-show', () => { if (live.desk || n === 'island') wins[n].showInactive(); if (n === 'desktop') pin(); });
-  screen.on('display-metrics-changed', () => { layout(); fitWall(); }); screen.on('display-added', layout); screen.on('display-removed', layout);
+  wins.desktop.once('ready-to-show', () => showDesk('desktop'));
+  for (const n of ['island', 'dock']) wins[n].once('ready-to-show', () => { if (live.desk || n === 'island') wins[n].showInactive(); });
+  for (const e of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(e, () => { layout(); fitWall(); });
   if (!S.welcomed) studio('welcome');
   if (S.taskbar) ask('taskbar', { hide: true }).catch(() => {});
 }
@@ -111,11 +133,12 @@ function pointer() {
     if (hit !== inside[n]) { inside[n] = hit; w.setIgnoreMouseEvents(!hit); w.webContents.send('state', { hover: hit }); }
   }
 }
-function heard(v) { for (const n of ['desktop', 'island', 'studio']) { const w = wins[n]; if (w && !w.isDestroyed() && w.isVisible() && !(n === 'desktop' && live.front.max)) w.webContents.send('state', { sound: v }); } }
+function heard(v) { for (const n of [...DESKS, 'island', 'studio']) { const w = wins[n]; if (w && !w.isDestroyed() && w.isVisible() && !(DESKS.includes(n) && live.front.max && L.covers(live.front.at, MONITOR[n]))) w.webContents.send('state', { sound: v }); } }
+let quietAt = null;
 function quiet(on) {
-  if (on === live.quiet) return; set({ quiet: on }); hear();
-  for (const n of ['island', 'dock', 'desktop']) { const w = wins[n]; if (!w) continue; if (on) w.hide(); else if (n === 'island' || live.desk) w.showInactive(); }
-  if (!on) { pin(); for (const n of ['island', 'dock']) wins[n].setAlwaysOnTop(true, 'pop-up-menu'); }
+  const at = on ? live.front.at : null; if (on === live.quiet && at === quietAt) return; quietAt = at; set({ quiet: on }); hear();
+  for (const n of ['island', 'dock', ...DESKS]) { const w = wins[n]; if (!w) continue; if (DESKS.includes(n) ? quietOn(n) : on) w.hide(); else if ((n === 'island' || live.desk) && !w.isVisible()) w.showInactive(); }
+  pin(); if (!on) for (const n of ['island', 'dock']) wins[n].setAlwaysOnTop(true, 'pop-up-menu');
 }
 
 // ---- Music and its words
@@ -188,7 +211,7 @@ function timer(a, mins) {
 }
 let nudged = 0;
 function onFront(f) {
-  set({ front: f }); quiet(!!f.full); readChat(f);
+  const b = second(); f.at = f.monitor ? L.monitorAt(f.monitor, [real(screen.getPrimaryDisplay().bounds), b && real(b.bounds)]) : 0; set({ front: f }); quiet(!!f.full); readChat(f);
   const t = live.timer;
   if (t && t.mode === 'focus' && t.running && !f.mine && !f.shell) {
     const hit = L.distracting(f.title, S.blocklist);
@@ -229,7 +252,7 @@ function shrink(from, to, w, h) {
 function fitWall() {
   const p = S.photo; if (!p || !/\.(jpe?g|png)$/i.test(p)) return set({ wall: null });
   try {
-    const d = screen.getPrimaryDisplay(), w = Math.round(d.bounds.width * d.scaleFactor), h = Math.round(d.bounds.height * d.scaleFactor), dir = path.join(app.getPath('userData'), 'wall'), t = fs.statSync(p);
+    const on = [screen.getPrimaryDisplay(), second()].filter(Boolean), w = Math.max(...on.map(d => Math.round(d.bounds.width * d.scaleFactor))), h = Math.max(...on.map(d => Math.round(d.bounds.height * d.scaleFactor))), dir = path.join(app.getPath('userData'), 'wall'), t = fs.statSync(p);
     const to = path.join(dir, require('crypto').createHash('sha1').update([p, t.mtimeMs, t.size, w, h].join('|')).digest('hex').slice(0, 16) + '.jpg'); if (live.wall === to) return;
     if (!fs.existsSync(to)) { fs.mkdirSync(dir, { recursive: true }); for (const f of fs.readdirSync(dir)) fs.rmSync(path.join(dir, f), { force: true }); if (!shrink(p, to, w, h)) return set({ wall: null }); }
     set({ wall: to });
@@ -286,7 +309,7 @@ const actions = {
   places: web.places, pickPhoto: async () => (await pickImages(false, true))[0] || null, pickMe, pasteMe, dropMe: p => wearFile('picture', String(p)), changePicture: () => { actions.studio('card'); setTimeout(() => pickMe('picture').catch(fault), 450); },
   peekTaskbar: () => { ask('taskbar', { hide: false }).catch(() => {}); clearTimeout(actions.t); actions.t = setTimeout(() => { if (S.taskbar && live.desk) ask('taskbar', { hide: true }).catch(() => {}); }, 9000); }, pickPhotos: async () => { const p = await pickImages(true); if (p.length) cfg({ photos: [...S.photos, ...p].slice(-30) }); }, pickBoard: () => pickImages(true),
   settings: u => { if (/^ms-(settings|availablenetworks):/.test(u)) shell.openExternal(u); }, link: u => { if (/^https:\/\//.test(u)) shell.openExternal(u); },
-  desk: on => { live.desk = on; system(); hear(); set({ desk: on }); for (const n of ['desktop', 'dock']) on ? wins[n].showInactive() : wins[n].hide(); if (on) pin(); if (S.taskbar) ask('taskbar', { hide: on }).catch(() => {}); setTimeout(layout, 700); trayMenu(); },
+  desk: on => { live.desk = on; system(); hear(); set({ desk: on }); for (const n of [...DESKS, 'dock']) if (wins[n]) on && !(DESKS.includes(n) ? quietOn(n) : live.quiet) ? wins[n].showInactive() : wins[n].hide(); if (on) pin(); if (S.taskbar) ask('taskbar', { hide: on }).catch(() => {}); setTimeout(layout, 700); trayMenu(); },
   widget: (t, on) => { if (!on) return cfg({ widgets: S.widgets.filter(w => w.type !== t) }); if (S.widgets.some(w => w.type === t)) return; const high = screen.getPrimaryDisplay().bounds.height, spot = { track: { id: 'w' + Date.now(), type: t, side: 'c', x: 0, y: high - 400 }, hum: { id: 'w' + Date.now(), type: t, side: 'c', x: 0, y: high - 540 } }[t] || defaults().widgets.find(w => w.type === t), n = S.widgets.filter(w => w.side === 'l' && w.x > 700).length; cfg({ widgets: [...S.widgets, spot || { id: 'w' + Date.now(), type: t, side: 'l', x: 736 + (n % 2) * 40, y: 72 + n * 130 }] }); },
   openFriends: () => { friendIds.forEach(i => gone.add(i)); friendIds.clear(); set({ friends: 0 }); shell.openExternal('discord://-/channels/@me'); },
   openClaude: () => { claudeNews = claudeNews.map(m => ({ ...m, read: true })); claude(); shell.openExternal('claude:'); },
@@ -301,7 +324,7 @@ const actions = {
   recording: on => set({ recording: on }), quit: () => app.quit(),
 };
 ipcMain.handle('do', async (e, name, args) => { try { if (!Object.hasOwn(actions, name)) throw new Error(`Unknown action ${name}`); return { ok: await actions[name](...(args || [])) }; } catch (x) { return { error: x.message }; } });
-ipcMain.handle('boot', () => ({ ...live, cfg: S }));
+ipcMain.handle('boot', e => { const n = Object.keys(wins).find(k => wins[k] && !wins[k].isDestroyed() && wins[k].webContents === e.sender); return { ...view(n, live), cfg: S, me: MONITOR[n] || 1 }; });
 ipcMain.on('drag', (e, p) => { const it = live.shelf.find(s => s.path === p); if (it) e.sender.startDrag({ file: p, icon: it.src ? nativeImage.createFromDataURL(it.src).resize({ width: 64 }) : path.join(__dirname, 'assets', 'icon.png') }); });
 
 let tray;
@@ -334,4 +357,4 @@ app.whenReady().then(() => {
   globalShortcut.register('Control+Alt+S', () => studio());
   globalShortcut.register('Control+Alt+D', () => actions.desk(!live.desk));
 });
-module.exports = { actions, wins, live, onClip };
+module.exports = { actions, wins, live, onClip, onFront };

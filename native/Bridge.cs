@@ -94,7 +94,7 @@ static class Program {
       case "browsers": Media.Browsers = B(m, "on"); return true;
       case "winkey": WinKey.Want = B(m, "on"); WinKey.Sync(quiet); return true;
       case "media": return Media.Command(S(m, "a"), m.ContainsKey("pos") ? N(m, "pos") : 0);
-      case "pin": Pin(H(m)); return true;
+      case "pin": Pin(H(m), m.ContainsKey("box") ? Box(m, "box") : (Native.RECT?)null); return true;
       case "taskbar": Taskbar(B(m, "hide")); return true;
       case "boxes": dockBox = Box(m, "dock"); topBox = Box(m, "top"); haveBox = true; return true;
       case "sound.watch": Ear.Want(B(m, "on")); return true;
@@ -147,13 +147,13 @@ static class Program {
     uint pid; Native.GetWindowThreadProcessId(h, out pid);
     bool shell = cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd" || cls == "XamlExplorerHostIslandWindow" || h == IntPtr.Zero;
     bool mine = pid == ownerPid;
-    bool full = false, max = false; int bottomGap = 9999;
+    bool full = false, max = false; int bottomGap = 9999; object where = null;
     if (!shell && !mine) {
       Native.RECT r; Native.GetWindowRect(h, out r);
       IntPtr mon = Native.MonitorFromWindow(h, 2);
       var mi = new Native.MONITORINFO(); mi.cbSize = Marshal.SizeOf(typeof(Native.MONITORINFO));
       Native.GetMonitorInfo(mon, ref mi);
-      max = Native.IsZoomed(h);
+      max = Native.IsZoomed(h); where = new[] { mi.rcMonitor.L, mi.rcMonitor.T, mi.rcMonitor.R, mi.rcMonitor.B };
       bool covers = r.L <= mi.rcMonitor.L && r.T <= mi.rcMonitor.T && r.R >= mi.rcMonitor.R && r.B >= mi.rcMonitor.B;
       // A maximised window with a title bar covers the monitor too once the taskbar is hidden. A game has no caption.
       full = covers && (Native.GetWindowLong(h, -16) & 0xC00000) != 0xC00000;
@@ -163,10 +163,10 @@ static class Program {
     int q = 0; try { Native.SHQueryUserNotificationState(out q); } catch { }
     if (q == 3) full = true;
     quiet = full; WinKey.Sync(full);
-    // Explorer sometimes brings its taskbar back by itself.
-    if (taskbarHidden) { IntPtr bar = Native.FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null); if (bar != IntPtr.Zero && Native.IsWindowVisible(bar)) Taskbar(true); }
+    // Explorer sometimes brings its taskbar back by itself, and makes a new one for a monitor that has just been connected.
+    if (taskbarHidden && (BarShows("Shell_TrayWnd") || BarShows("Shell_SecondaryTrayWnd"))) Taskbar(true);
     Emit("front", D("title", title, "exe", mine ? "vigil" : Native.ProcName(pid), "hwnd", h.ToInt64().ToString(),
-      "full", full, "max", max, "low", bottomGap < 90, "dock", onDock, "top", onTop, "shell", shell, "mine", mine));
+      "full", full, "max", max, "low", bottomGap < 90, "dock", onDock, "top", onTop, "shell", shell, "mine", mine, "monitor", where));
   }
 
   // ---- Which apps are using the microphone right now. This is the same record behind the Windows mic icon.
@@ -269,7 +269,8 @@ static class Program {
   }
 
   // ---- Desktop layer, taskbar, screen warmth.
-  static void Pin(IntPtr h) {
+  // The box says which monitor to fill. Without one it is the main monitor.
+  static void Pin(IntPtr h, Native.RECT? box) {
     IntPtr prog = Native.FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Progman", null);
     // Owned by the desktop, so it survives Win+D and never rises above an app.
     if (prog != IntPtr.Zero) Native.SetOwner(h, prog);
@@ -278,13 +279,16 @@ static class Program {
     Native.SetWindowLong(h, -16, Native.GetWindowLong(h, -16) & ~(0x00C00000 | 0x00040000));
     int square = 1, bare = unchecked((int)0xFFFFFFFE), off = 1;
     try { Native.DwmSetWindowAttribute(h, 2, ref off, 4); Native.DwmSetWindowAttribute(h, 33, ref square, 4); Native.DwmSetWindowAttribute(h, 34, ref bare, 4); } catch { }
-    Native.RECT s; Native.GetWindowRect(Native.GetDesktopWindow(), out s); int w = s.R - s.L, t = s.B - s.T;
+    Native.RECT s; Native.GetWindowRect(Native.GetDesktopWindow(), out s);
+    if (box != null) { var want = box.Value; var mi = new Native.MONITORINFO(); mi.cbSize = Marshal.SizeOf(typeof(Native.MONITORINFO)); if (Native.GetMonitorInfo(Native.MonitorFromRect(ref want, 2), ref mi)) s = mi.rcMonitor; }
+    int w = s.R - s.L, t = s.B - s.T;
     Native.SetWindowPos(h, new IntPtr(1), s.L, s.T, w, t, 0x10 | 0x20);
     // Then measure what is really on screen, and stretch over whatever is still missing.
     Native.RECT v; if (Native.DwmGetWindowBounds(h, 9, out v, 16) != 0) return;
     int l = Math.Max(0, v.L - s.L), u = Math.Max(0, v.T - s.T), r = Math.Max(0, s.R - v.R), b = Math.Max(0, s.B - v.B);
     if (l + u + r + b > 0 && Math.Max(Math.Max(l, r), Math.Max(u, b)) < 40) Native.SetWindowPos(h, new IntPtr(1), s.L - l, s.T - u, w + l + r, t + u + b, 0x10);
   }
+  static bool BarShows(string cls) { IntPtr h = IntPtr.Zero; while ((h = Native.FindWindowEx(IntPtr.Zero, h, cls, null)) != IntPtr.Zero) if (Native.IsWindowVisible(h)) return true; return false; }
   static void Taskbar(bool hide) {
     foreach (string cls in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" }) {
       IntPtr h = IntPtr.Zero;
@@ -699,6 +703,7 @@ static class Native {
   [DllImport("user32")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32")] public static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
+  [DllImport("user32")] public static extern IntPtr MonitorFromRect(ref RECT r, uint f);
   [DllImport("user32", CharSet = CharSet.Unicode, EntryPoint = "GetMonitorInfoW")] public static extern bool GetMonitorInfo(IntPtr h, ref MONITORINFO m);
   [DllImport("user32")] public static extern bool IsZoomed(IntPtr h);
   [DllImport("user32")] public static extern bool IsIconic(IntPtr h);
