@@ -16,7 +16,7 @@ process.on('uncaughtException', fault); process.on('unhandledRejection', fault);
 // ---- What Vigil remembers. One JSON file, written safely.
 const file = () => path.join(app.getPath('userData'), 'vigil.json');
 const defaults = () => ({
-  welcomed: true, look: 'omen', photo: null, fx: true, glass: 'smoked', eyes: 'inked', font: 'standard', units: 24,
+  welcomed: true, look: 'omen', photo: null, fx: true, glass: 'smoked', eyes: 'inked', font: 'standard', clockFont: 'standard', units: 24,
   taskbar: true, pinned: false, me: { name: os.userInfo().username || 'You', line: 'Watching everything', picture: null }, islandTuck: true, dockShow: 'near', guides: true, sound: { style: 'wave', at: 'bottom', size: 'mid', color: null, pill: true }, login: true, winkey: true, browserMusic: false, peeks: true, quietApps: [],
   pet: { on: true, name: 'Soot', coat: 'ink' }, city: { name: 'Johannesburg', lat: -26.2, lon: 28.04 },
   widgets: [
