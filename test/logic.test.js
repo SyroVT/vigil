@@ -15,6 +15,12 @@ t('ringing, then live, then missed', () => {
   a.equal(L.currentCall({ msgs: [wa('Sam', 'Incoming video call', 120000)], mic: [], now }), null);
 });
 t('Discord details beat the microphone guess', () => { const c = L.currentCall({ discord: { channel: 'Lounge', people: [{}], mute: true }, mic: [{ id: 'C:\\x\\Discord.exe' }], msgs: [] }); a.equal(c.title, 'Lounge'); a.ok(c.muted && c.can.deafen); });
+t('the new Discord is seen by its live microphone, wherever it is installed', () => {
+  const id = 'C:\\Users\\x\\AppData\\Local\\Discord\\phoenix-2.0.102170\\Discord.exe', c = L.currentCall({ mic: [{ id, since: 5, muted: true, deaf: true }], msgs: [], micMuted: false });
+  a.equal(c.app, 'discord'); a.equal(c.via, id); a.ok(c.muted && c.deaf); a.deepEqual(c.can, { mute: true, deafen: true, leave: true });
+  const old = L.currentCall({ mic: [{ id }], msgs: [], micMuted: true }); a.ok(old.muted); a.equal(old.via, null); a.ok(!old.can.deafen);
+});
+t('a web view is not a browser call', () => a.equal(L.currentCall({ mic: [{ id: 'C:\\x\\msedgewebview2.exe' }], msgs: [] }), null));
 t('a recorder using the mic is not a call', () => a.equal(L.currentCall({ mic: [{ id: 'C:\\Program Files\\obs64.exe' }], msgs: [] }), null));
 t('dock groups windows onto pins', () => {
   const d = L.dockItems([{ id: 'Spotify', exe: 'C:\\a\\Spotify.exe', name: 'Spotify' }], [{ hwnd: '1', exe: 'D:\\b\\spotify.EXE', title: 's' }, { hwnd: '2', exe: 'C:\\code.exe', title: 'x' }, { hwnd: '3', exe: 'C:\\code.exe', title: 'y' }]);

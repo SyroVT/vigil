@@ -161,6 +161,20 @@ function onCall() {
 }
 const HANG = ['End call', 'Leave call', 'Hang up', 'End', 'Leave'], ANSWER = ['Accept', 'Answer', 'Accept call', 'Join'], DECLINE = ['Decline', 'Reject', 'Decline call'];
 async function press(names) { const r = await ask('press', { app: 'WhatsApp', names }); if (!r) { shell.openExternal('whatsapp:'); throw new Error('Could not find that button, so WhatsApp has been opened for you.'); } return r; }
+// Without the Discord connection, leaving means pressing Discord's own Disconnect button, which it only offers while its window is open.
+async function hangDiscord() {
+  const go = () => ask('press', { app: 'Discord', exe: true, names: ['Disconnect'] }); let r = null; const tries = async () => { for (let i = 0; i < 3 && !r; i++) { if (i) await new Promise(ok => setTimeout(ok, 1100)); r = await go().catch(() => null); } };
+  await tries(); if (r) return r; // Discord only lists its buttons a moment after it is first asked
+  shell.openExternal('discord:'); await tries();
+  if (!r) throw new Error('Discord did not offer its Disconnect button, so it has been opened for you. Connect Discord in Settings to leave from here.'); return r;
+}
+// Mute and deafen without the Discord connection: the call's own microphone, and the sound of that app alone.
+let openMic = false; // the microphone was on before deafening, so undeafening switches it back on
+const hold = on => { const c = live.call; return c.via ? ask('call.mute', { app: c.via, on }) : ask('mic', { on }).then(() => { set({ audio: { ...live.audio, micMuted: on } }); onCall(); }); };
+async function deafen() {
+  const c = live.call, on = !c.deaf; await ask('call.deafen', { app: c.via, on });
+  if (on) { openMic = !c.muted; if (openMic) await hold(true); } else if (openMic) { openMic = false; await hold(false); }
+}
 
 const discord = new Discord();
 discord.on('status', s => set({ discord: s })); discord.on('voice', v => { voice = v; onCall(); });
@@ -248,10 +262,10 @@ const actions = {
   studio, edit: on => { set({ edit: on }); }, tab: t => { set({ tab: { name: t, key: Date.now() } }); wins.island.focus(); },
   media: (a, pos) => { if (DEMO) { if (a === 'toggle') set({ media: { ...live.media, playing: !live.media.playing, pos: live.media.pos, at: Date.now() } }); return; } return ask('media', { a, pos }); },
   volume: v => ask('volume', { v }), mute: on => ask('mute', { on }), appVolume: (a, v) => ask('app.volume', { app: a, v }), watchAudio: on => ask('audio.watch', { on }),
-  callMute: () => { const c = live.call; if (!c) return; if (c.app === 'discord' && voice) return DEMO ? (voice = { ...voice, mute: !voice.mute }, onCall()) : discord.mute(!c.muted); return ask('mic', { on: !c.muted }).then(() => { set({ audio: { ...live.audio, micMuted: !c.muted } }); onCall(); }); },
+  callMute: () => { const c = live.call; if (!c) return; if (c.app === 'discord' && voice) return DEMO ? (voice = { ...voice, mute: !voice.mute }, onCall()) : discord.mute(!c.muted); openMic = false; return hold(!c.muted); },
   mic: on => ask('mic', { on }).then(() => set({ audio: { ...live.audio, micMuted: on } })),
-  callDeafen: () => DEMO ? (voice = { ...voice, deaf: !voice.deaf }, onCall()) : discord.deafen(!live.call.deaf),
-  callLeave: () => { if (DEMO) { voice = null; return onCall(); } return live.call.app === 'discord' ? discord.leave() : press(HANG); },
+  callDeafen: () => DEMO ? (voice = { ...voice, deaf: !voice.deaf }, onCall()) : !live.call ? null : voice ? discord.deafen(!live.call.deaf) : deafen(),
+  callLeave: () => { if (DEMO) { voice = null; return onCall(); } return !live.call ? null : live.call.app !== 'discord' ? press(HANG) : voice ? discord.leave() : hangDiscord(); },
   callAnswer: () => press(ANSWER), callDecline: () => press(DECLINE),
   openChat: k => { const a = L.APPS.find(x => x.key === k); if (a) shell.openExternal(a.open); set({ peek: null }); },
   dismiss: id => { if (id == null) return set({ peek: null }); gone.add(id); raw = raw.filter(m => m.id !== id); hist = hist.filter(m => m.id !== id); set({ messages: hist, peek: null }); return ask('dismiss', { nid: id }); },
