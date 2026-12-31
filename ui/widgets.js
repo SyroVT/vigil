@@ -1,5 +1,13 @@
 // Each widget: its width, a name for the picker, what it listens to, and how it draws.
 const msgRow = m => h('button', { class: 'mg' + (m.read ? ' old' : ''), onclick: () => run('openChat', m.app) }, h('span', { class: 'fc', style: `--hue:${[...(m.from || '?')].reduce((a, c) => a + c.charCodeAt(0) * 31, 0) % 360}` }, (m.from || '?').replace(/^[#@(]+/, '')[0]?.toUpperCase() || '?'), h('span', { class: 'grow' }, h('span', { class: 'row', style: 'gap:7px' }, h('b', { class: 'cut' }, m.from), h('span', { class: 'dim sm', style: 'margin-left:auto;flex:none' }, ago(m.at))), h('span', { class: 'mt' }, m.text)));
+// The call on your card: its name, and what you would otherwise go to Discord or WhatsApp to press.
+function callRow(row, still) {
+  const c = st.call; if (!c) return row('headphones', 'No call', 0, () => run('tab', 'music'));
+  const key = (icon, label, act, cls) => h('button', { class: 'b ' + (cls || ''), title: label, 'aria-label': label, onclick: still ? null : () => run(act) }, ic(icon), h('span', {}, label));
+  const keys = c.state === 'ringing' ? (c.can.answer ? [key('phone-off', 'Decline', 'callDecline', 'end'), key('phone', 'Answer', 'callAnswer', 'go')] : [])
+    : [key(c.muted ? 'mic-off' : 'mic', c.muted ? 'Unmute' : 'Mute', 'callMute', c.muted && 'on'), c.can.deafen && key(c.deaf ? 'headphone-off' : 'headphones', c.deaf ? 'Undeafen' : 'Deafen', 'callDeafen', c.deaf && 'on'), c.can.leave && key('phone-off', 'Leave', 'callLeave', 'end')].filter(Boolean);
+  return [row('phone', c.title, 0, () => run('tab', 'call')), keys.length ? h('div', { class: 'ck', role: 'group', 'aria-label': 'Call controls' }, keys) : null];
+}
 const WIDGETS = {
   discord: { name: 'Discord', icon: 'message-circle', w: 330, tick: 1, on: ['messages', 'call', 'friends', 'discord'], draw() {
     const l = st.messages.filter(m => m.app === 'discord').slice(0, 7), n = l.filter(m => !m.read).length, c = st.call && st.call.app === 'discord' ? st.call : null, f = st.friends || 0;
@@ -16,7 +24,7 @@ const WIDGETS = {
     const row = (i, label, count, f) => h('button', { onclick: still ? null : f }, ic(i), h('span', { class: 'grow cut' }, label), count ? h('span', { class: 'cnt' }, count) : null, ic('chevron-right'));
     return [back, edges, k.who(),
       m && m.title ? h('div', { class: 'np' }, h('div', { class: 'cut', style: 'font-weight:600' }, m.artist ? `${m.title} – ${m.artist}` : m.title), h('div', { class: 'prog', style: 'margin:9px 0 8px' }, h('i', { id: still ? null : 'pb', style: `width:${m.len ? p / m.len * 100 : 0}%` })), h('div', { class: 'row' }, btn('skip-back', 'Previous', () => run('media', 'prev')), btn(m.playing ? 'pause' : 'play', m.playing ? 'Pause' : 'Play', () => run('media', 'toggle')), btn('skip-forward', 'Next', () => run('media', 'next')), h('span', { id: still ? null : 'pn', class: 'dim sm', style: 'margin-left:auto' }, `${mmss(p)} / ${mmss(m.len)}`))) : h('div', { class: 'np row' }, h('span', { class: 'dim grow' }, 'Nothing playing'), h('button', { class: 'b', onclick: () => run('openMusic') }, ic('music'), 'Open Spotify')),
-      h('div', { class: 'rows' }, row('message-circle', 'Messages', n, () => run('tab', 'chat')), row(st.call ? 'phone' : 'headphones', st.call ? st.call.title : 'No call', 0, () => run('tab', st.call ? 'call' : 'music')), row('list-checks', 'Tasks', t, () => run('tab', 'tasks'))),
+      h('div', { class: 'rows' }, row('message-circle', 'Messages', n, () => run('tab', 'chat')), callRow(row, still), row('list-checks', 'Tasks', t, () => run('tab', 'tasks'))),
       h('div', { class: 'rows' }, row('timer', st.timer ? `Focus, ${Math.ceil(left(st.timer) / 60)} min left` : 'Start focus', 0, () => run('tab', 'timer')), row('settings', 'Settings', 0, () => run('studio', 'looks')))]; } },
   clock: { name: 'Clock', icon: 'timer', w: 330, tick: 1, on: ['cfg'], bare: true, draw() { const d = new Date(), H = st.cfg.units === 12 ? d.getHours() % 12 || 12 : two(d.getHours()); return [h('div', { class: 't' }, `${H}:${two(d.getMinutes())}`), h('div', { class: 'd' }, d.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' })), h('div', { style: 'width:326px', title: `${d.getHours()} of 24 hours gone` }, wall(24, d.getHours(), 24, 3))]; } },
   music: { name: 'Now playing', icon: 'music', w: 300, tick: 1, on: ['media', 'lyrics'], draw() {
