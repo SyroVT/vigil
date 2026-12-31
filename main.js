@@ -212,7 +212,7 @@ async function takePins() {
   for (const n of ['File Explorer', 'Discord', 'WhatsApp', 'Spotify', 'Steam']) if (pins.length < 9 && !pins.some(p => p.name.toLowerCase() === n.toLowerCase())) { const a = byName(n); if (a) pins.push({ id: a.id, exe: null, name: n }); }
   cfg({ pins: pins.slice(0, 10), pinned: true }); redock();
 }
-const pickMe = async () => { const p = (await pickImages(false))[0]; if (p) cfg({ me: { ...S.me, picture: p } }); };
+const pickMe = async which => { const p = (await pickImages(false))[0]; if (p) cfg({ me: { ...S.me, [which === 'banner' ? 'banner' : 'picture']: p } }); };
 const launch = id => /^[a-z]:\\|^\\\\/i.test(id) ? shell.openPath(id) : require('child_process').spawn('explorer.exe', [`shell:AppsFolder\\${id}`], { detached: true, stdio: 'ignore' }).unref();
 const pickImages = async (many, video) => { const r = await dialog.showOpenDialog(wins.studio && !wins.studio.isDestroyed() ? wins.studio : null, { properties: ['openFile', ...(many ? ['multiSelections'] : [])], filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', ...(video ? ['mp4', 'webm'] : [])] }] }); return r.canceled ? [] : r.filePaths; };
 const actions = {

@@ -6,6 +6,7 @@ A dark front page for Windows 10 and 11. It replaces the desktop, the taskbar an
 
 ![Vigil with the Omen look](docs/omen.jpg)
 ![Vigil with the Ash look and a Discord call open](docs/ash.jpg)
+![The card editor](docs/card.jpg)
 
 *Screenshots use the built-in demo. The people, songs and messages are made up.*
 
@@ -14,6 +15,7 @@ A dark front page for Windows 10 and 11. It replaces the desktop, the taskbar an
 ## What it does
 
 - **Desktop:** four inked looks and ten calmer places, or your own picture or video. Widgets for Discord, Claude, music, clock, weather, habits, tasks, notes, countdown, water, moon, photos and PC health, each with an on/off switch.
+- **Your card:** a profile card you can dress up: name style, theme colours, banner, picture decoration, nameplate, frame and a drifting effect.
 - **Top bar:** move the mouse to the top of the screen for music with synced words, messages, calls, a volume for every app, a focus timer, tasks, the last 24 things you copied, a shelf for files, and screen recording.
 - **Dock and Start:** your taskbar pins, open windows, real app icons, and a Start menu on the Windows key.
 - **Calls:** who is in your Discord call and who is talking, with mute, deafen and leave. WhatsApp calls can be muted, answered and left.

@@ -21,11 +21,11 @@ function logo(size) { const e = document.createElementNS('http://www.w3.org/2000
 const wall = (n, lit, cols, gap = 3) => h('div', { class: 'blocks', style: `grid-template-columns:repeat(${cols},1fr);gap:${gap}px` }, Array.from({ length: n }, (_, i) => cols > 12 ? h('i', { class: 'tick' + (i < lit ? ' lit' : '') }) : block(i < lit)));
 
 /* The ink: a torn black edge with eyes in it. It frames the two things that watch for you, the top bar and your card, and nothing else. */
-function inkBand(w, ht, seed, eyes, flip) {
+function inkBand(w, ht, seed, eyes, flip, style = st.cfg.eyes) {
   let q = seed; const r = () => (q = (q * 16807) % 2147483647) / 2147483647, y = v => flip ? ht - v : v, p = [`M${-6} ${y(ht * .62)}`], n = Math.round(w / 9);
   for (let i = 0; i <= n; i++) { const x = i / n * w, arch = Math.sin(i / n * Math.PI), v = ht * (.52 - arch * .34) - r() * ht * .13; p.push(`L${(x + (r() - .5) * 5).toFixed(1)} ${y(v).toFixed(1)}`); }
   p.push(`L${w + 6} ${y(ht * .62)}`); for (let i = n; i >= 0; i--) { const x = i / n * w, drip = r() > .84 ? ht * (.10 + r() * .22) : r() * ht * .07; p.push(`L${(x + (r() - .5) * 3).toFixed(1)} ${y(ht * .74 + drip * (1 - Math.sin(i / n * Math.PI) * .4)).toFixed(1)}`); } p.push('Z');
-  const simple = st.cfg.eyes === 'simple', list = [];
+  const simple = style === 'simple', list = [];
   for (let t = 0; t < 900 && list.length < (simple ? eyes : Math.ceil(eyes * .8)); t++) { const s = list.length ? (simple ? .30 : .36) + r() * .34 : .98, x = list.length ? 12 + r() * (w - 24) : w * (.47 + r() * .06), top = ht * (.52 - Math.sin(x / w * Math.PI) * .34), v = list.length ? top + 9 * s + 5 + r() * Math.max(1, ht * .70 - top - 20 * s) : ht * .50; if (list.some(e => Math.abs(e.x - x) < (e.s + s) * (simple ? 23 : 28) && Math.abs(e.v - v) < (e.s + s) * (simple ? 13 : 15))) continue; list.push({ x, v, s, a: (r() - .5) * 38 }); }
   const uid = 'k' + seed + Math.random().toString(36).slice(2, 7), edge = p.join('');
   const flat = '<path d="M-26 2Q-3 -20 26 -2Q5 20 -26 2Z" fill="#f4ece8"/><g class="gaze"><circle r="9.500" fill="none" stroke="#0a0405" stroke-width="2.200"/><circle r="5.200" fill="#0a0405"/><circle cx="2.600" cy="-3" r="1.600" fill="#fff"/></g><path d="M-20 -7L-25 -14M-9 -13L-11 -21M5 -14L7 -22M17 -9L23 -15" stroke="#f4ece8" stroke-width="1.800" stroke-linecap="round"/>';

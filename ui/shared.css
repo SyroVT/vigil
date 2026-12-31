@@ -1,3 +1,7 @@
+@font-face { font-family: Cinzel; src: url(../assets/fonts/cinzel.woff2); font-weight: 400 700; }
+@font-face { font-family: Pirata; src: url(../assets/fonts/pirata.woff2); font-weight: 400 700; }
+@font-face { font-family: MetalMania; src: url(../assets/fonts/metal.woff2); font-weight: 400 700; }
+@font-face { font-family: Bebas; src: url(../assets/fonts/bebas.woff2); font-weight: 400 700; }
 @font-face { font-family: Grenze; src: url(../assets/fonts/grenze.woff2); font-weight: 400 800; }
 @font-face { font-family: Instrument; src: url(../assets/fonts/instrument.woff2); font-weight: 400 700; }
 @font-face { font-family: Lexend; src: url(../assets/fonts/lexend.woff2); font-weight: 100 900; }

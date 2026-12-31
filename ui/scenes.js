@@ -160,11 +160,11 @@ const FRONT = {
 // What drifts through the air. Capped at 25 frames a second, and stopped whenever nobody can see it.
 class Weather {
   constructor(cv) { this.c = cv; this.x = cv.getContext('2d'); this.on = false; this.p = []; }
-  set(kind) { this.kind = kind; const w = this.c.width = innerWidth, h = this.c.height = innerHeight, n = { rain: 170, snow: 150, petals: 46, embers: 50, feathers: 34, bubbles: 40, pollen: 46, stars: 26, fog: 7 }[kind] || 0; this.p = Array.from({ length: n }, () => ({ x: Math.random() * w, y: Math.random() * h, z: .3 + Math.random() * .7, a: Math.random() * 6.28 })); if (!n) { this.x.clearRect(0, 0, w, h); } this.flash = 0; }
+  set(kind, bw = innerWidth, bh = innerHeight, count) { this.kind = kind; const w = this.c.width = bw, h = this.c.height = bh, n = count ? (kind ? count : 0) : { crows: 9, rain: 170, snow: 150, petals: 46, embers: 50, feathers: 34, bubbles: 40, pollen: 46, stars: 26, fog: 7 }[kind] || 0; this.p = Array.from({ length: n }, () => ({ x: Math.random() * w, y: Math.random() * h, z: .3 + Math.random() * .7, a: Math.random() * 6.28 })); if (!n) { this.x.clearRect(0, 0, w, h); } this.flash = 0; }
   play(on) { if (on === this.on) return; this.on = on; if (on) { this.last = 0; requestAnimationFrame(t => this.loop(t)); } }
   loop(t) { if (!this.on) return; requestAnimationFrame(q => this.loop(q)); if (t - this.last < 40) return; const d = Math.min(.06, (t - this.last) / 1000); this.last = t; if (this.p.length) this.draw(d, t / 1000); }
   draw(d, t) {
-    const { x: c, p, kind } = this, W = this.c.width, H = this.c.height; c.clearRect(0, 0, W, H);
+    const { x: c, p, kind } = this, W = this.c.width, H = this.c.height; c.clearRect(0, 0, W, H); const small = W < 500;
     for (const q of p) {
       if (kind === 'rain') { q.y += 1100 * q.z * d; q.x -= 130 * q.z * d; c.strokeStyle = `rgba(210,225,240,${.10 + q.z * .16})`; c.lineWidth = q.z * 1.3; c.beginPath(); c.moveTo(q.x, q.y); c.lineTo(q.x + 3 * q.z, q.y - 26 * q.z); c.stroke(); }
       else if (kind === 'snow') { q.y += 46 * q.z * d; q.x += Math.sin(t * .7 + q.a) * 16 * d; c.fillStyle = `rgba(255,255,255,${q.z * .8})`; c.beginPath(); c.arc(q.x, q.y, 1 + q.z * 2.4, 0, 7); c.fill(); }
@@ -174,6 +174,11 @@ class Weather {
         if (q.z > .62) { q.y += 40 * q.z * d; q.x += Math.sin(t * .9 + q.a) * 46 * d; c.save(); c.translate(q.x, q.y); c.rotate(q.a + Math.sin(t * .9 + q.a) * .8); c.scale(q.z, q.z); c.fillStyle = 'rgba(8,4,6,.72)'; c.beginPath(); c.moveTo(0, -20); c.bezierCurveTo(9, -10, 7, 10, 1, 22); c.lineTo(-1, 22); c.bezierCurveTo(-7, 12, -7, -8, 0, -20); c.fill(); c.strokeStyle = 'rgba(255,255,255,.13)'; c.lineWidth = .8; c.beginPath(); c.moveTo(0, -18); c.lineTo(0, 27); c.stroke(); c.restore(); }
         else { q.y += 24 * q.z * d; q.x += (10 + Math.sin(t + q.a) * 14) * d; c.fillStyle = `rgba(235,225,222,${.22 + q.z * .5})`; c.beginPath(); c.arc(q.x, q.y, .8 + q.z * 2, 0, 7); c.fill(); }
       }
+      else if (kind === 'crows') {
+        const z = (small ? .20 : .34) + q.z * (small ? .36 : .5); q.x += (46 + 60 * q.z) * d; q.y += (Math.sin(t * .8 + q.a) * 12 - 7) * d; const flap = Math.sin(t * (6 - q.z * 2) + q.a * 3);
+        c.save(); c.translate(q.x, q.y); c.rotate(-.16 + Math.sin(t * .8 + q.a) * .08); c.scale(z, z); c.fillStyle = 'rgba(7,3,4,.92)'; c.fill(Weather.body); c.save(); c.scale(1, .32 + .68 * (.5 + .5 * flap)); c.fill(Weather.wing); c.restore(); c.save(); c.scale(1, -(.18 + .42 * (.5 - .5 * flap))); c.fill(Weather.wing); c.restore(); c.restore();
+        if (q.x > W + 60) { q.x = -60 - Math.random() * 120; q.y = H * (.1 + Math.random() * .85); } continue;
+      }
       else if (kind === 'bubbles') { q.y -= 52 * q.z * d; q.x += Math.sin(t * 1.4 + q.a) * 14 * d; c.strokeStyle = `rgba(230,255,240,${.2 + q.z * .35})`; c.lineWidth = 1; c.beginPath(); c.arc(q.x, q.y, 2 + q.z * 6, 0, 7); c.stroke(); }
       else if (kind === 'pollen') { q.y += Math.sin(t * .5 + q.a) * 10 * d; q.x += 14 * q.z * d; c.fillStyle = `rgba(255,244,190,${.45 + .4 * Math.sin(t + q.a)})`; c.beginPath(); c.arc(q.x, q.y, 1.5 + q.z * 2, 0, 7); c.fill(); }
       else if (kind === 'stars') { const v = Math.max(0, Math.sin(t * .9 * q.z + q.a)); c.fillStyle = `rgba(255,250,235,${v * .9})`; c.beginPath(); c.arc(q.x, q.y * .5, .8 + q.z, 0, 7); c.fill(); }
@@ -182,3 +187,4 @@ class Weather {
     }
   }
 }
+Weather.body = new Path2D('M-46 -3L-74 -11L-70 2L-76 10L-44 7C-14 15 20 11 36 4L56 3L39 -5C26 -13 -14 -12 -46 -3Z'); Weather.wing = new Path2D('M20 2C24 -46 6 -79 -10 -103L-15 -86L-28 -98L-31 -75L-46 -85L-45 -61L-59 -64L-52 -42L-62 -40C-50 -20 -40 -10 -28 -2Z');
