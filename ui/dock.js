@@ -1,5 +1,6 @@
 const dock = document.getElementById('dock'), tip = document.getElementById('tip'), menu = document.getElementById('menu'), pet = document.getElementById('pet');
-let over = false, away = false, coat = '';
+// fresh: the dock shows itself for a moment when Vigil starts. reach: how close the mouse has to come; only the very edge while an app is in the way.
+let fresh = true, reach = 5, over = false, away = false, coat = '';
 const at = (el, box) => { const r = el.getBoundingClientRect(); box.style.left = r.left + r.width / 2 + 'px'; };
 const chatKey = i => ['whatsapp', 'discord', 'telegram', 'teams', 'slack', 'signal'].find(k => `${i.id} ${i.name}`.toLowerCase().includes(k));
 function tile(i) {
@@ -14,8 +15,8 @@ function draw() {
   dock.replaceChildren(...[h('button', { class: 't x', title: 'Start', 'aria-label': 'Start', onclick: () => run('startMenu') }, logo(34)), h('i', { class: 'sep' }), ...pins.map(tile), ...(rest.length ? [h('i', { class: 'sep' }), ...rest.map(tile)] : []), h('i', { class: 'sep' }), st.cfg.taskbar && small('app-window', 'Show the Windows taskbar and tray for a moment', () => run('peekTaskbar')), small('sliders-horizontal', 'Quick settings', () => run('tab', 'quick')), h('div', { class: 'clk' }, h('b', { id: 'c' }, `${hr}:${two(d.getMinutes())}`), h('span', { class: 'sm dim' }, d.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })))].filter(Boolean));
   zones(); if (!pet.style.left) pet.style.left = dock.getBoundingClientRect().right - 190 + 'px';
 }
-function zones() { const r = dock.getBoundingClientRect(), W = innerWidth, wd = dock.offsetWidth, x = (W - wd) / 2, z = away ? [{ x: x - 60, y: 325, w: wd + 120, h: 5 }] : [{ x, y: 234, w: wd, h: 96 }]; if (!away && st.cfg.pet.on) { const p = parseFloat(pet.style.left) || 0; z.push({ x: p + 8, y: 200, w: 78, h: 50 }); } if (!menu.hidden) z.push({ x: x, y: 80, w: wd, h: 180 }); api.run('zone', ['dock', z]); }
-function tuck() { const f = st.front || {}; const a = !over && menu.hidden && (st.cfg.dockHide === 'always' || (st.cfg.dockHide === 'apps' && !!f.dock)); if (a !== away) { away = a; document.body.classList.toggle('away', a); } zones(); }
+function zones() { const r = dock.getBoundingClientRect(), W = innerWidth, wd = dock.offsetWidth, x = (W - wd) / 2, z = away ? [{ x: x - 60, y: 330 - reach, w: wd + 120, h: reach }] : [{ x, y: 234, w: wd, h: 96 }]; if (!away && st.cfg.pet.on) { const p = parseFloat(pet.style.left) || 0; z.push({ x: p + 8, y: 200, w: 78, h: 50 }); } if (!menu.hidden) z.push({ x: x, y: 80, w: wd, h: 180 }); api.run('zone', ['dock', z]); }
+function tuck() { const f = st.front || {}; const a = !over && !fresh && menu.hidden && (st.cfg.dockShow === 'near' || (st.cfg.dockShow === 'free' && !!f.dock)); reach = f.dock ? 5 : 46; if (a !== away) { away = a; document.body.classList.toggle('away', a); } zones(); }
 // Icons swell towards the pointer, the way the Mac dock does.
 dock.addEventListener('pointermove', e => { for (const t of dock.querySelectorAll('.t:not(.x)')) { const r = t.getBoundingClientRect(), d = Math.abs(e.clientX - r.left - r.width / 2); t.style.setProperty('--z', (1 + .34 * Math.max(0, Math.cos(Math.min(1, d / 120) * Math.PI / 2))).toFixed(3)); } });
 dock.addEventListener('pointerleave', () => dock.querySelectorAll('.t').forEach(t => t.style.removeProperty('--z')));
@@ -25,6 +26,7 @@ function feel() { const c = st.call, t = Date.now(); if (t < busy) return; const
 function stroll() { if (mood || st.quiet || away || Date.now() < busy || matchMedia('(prefers-reduced-motion: reduce)').matches) return; const r = dock.getBoundingClientRect(), a = parseFloat(pet.style.left), b = r.left + 20 + Math.random() * (r.width - 130), s = Math.abs(b - a) / 55; pet.classList.toggle('flip', b < a); pet.classList.add('walk'); pet.style.transitionDuration = `${s}s, .32s`; pet.style.left = b + 'px'; busy = Date.now() + s * 1000; setTimeout(() => { pet.classList.remove('walk'); zones(); }, s * 1000); }
 pet.addEventListener('click', () => { busy = Date.now() + 1400; pet.classList.remove('sleep'); pet.classList.add('happy'); setTimeout(() => pet.classList.remove('happy'), 1300); mood = 'x'; });
 boot(() => {
+  setTimeout(() => { fresh = false; tuck(); }, 4000);
   let sig = ''; watch(['dock', 'messages', 'cfg', 'front'], () => { const s = JSON.stringify([st.dock, st.messages.filter(m => !m.read).length, st.front && st.front.hwnd, st.cfg.units]); if (s !== sig) { sig = s; draw(); } });
   watch(['cfg'], () => { pet.hidden = !st.cfg.pet.on; pet.title = st.cfg.pet.name; if (coat !== st.cfg.pet.coat) { coat = st.cfg.pet.coat; pet.innerHTML = petSvg(coat); } });
   watch(['front', 'cfg'], tuck); watch(['media', 'call', 'timer'], feel); watch(['peek'], p => { if (p.peek && p.peek.kind === 'message') { busy = Date.now() + 2500; pet.classList.remove('sleep', 'music'); pet.classList.add('alert'); mood = 'alert'; setTimeout(feel, 2600); } });

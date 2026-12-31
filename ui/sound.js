@@ -3,18 +3,19 @@ const SOUND = { wave: 'Wave', line: 'Line', bars: 'Bars', ink: 'Torn ink', ribbo
 const HUM = Array.from({ length: 48 }, (_, i) => Math.max(4, 66 * Math.exp(-i / 21) * (.55 + .45 * Math.sin(i * 1.9) * Math.cos(i * .7 + 1)) + 16 * Math.abs(Math.sin(i * .8))));
 class Sound {
   // o: at (which edge it grows from), fps, and get() for the style and colour of the moment.
-  constructor(canvas, o) { this.c = canvas; this.x = canvas.getContext('2d'); this.o = { at: 'bottom', fps: 60, ...o }; this.v = new Float32Array(48); this.to = new Float32Array(48); this.raf = 0; this.heard = 0; this.live = false; }
+  constructor(canvas, o) { this.c = canvas; this.x = canvas.getContext('2d'); this.o = { at: 'bottom', fps: 40, ...o }; this.v = new Float32Array(48); this.to = new Float32Array(48); this.raf = 0; this.heard = 0; this.live = false; }
   size(w, h) { if (this.c.width !== w || this.c.height !== h) { this.c.width = w; this.c.height = h; } this.draw(); }
   hear(a) { if (!this.live) return; for (let i = 0; i < 48; i++) this.to[i] = a[i] / 99; this.heard = performance.now(); this.wake(); }
   still(a) { for (let i = 0; i < 48; i++) this.v[i] = a[i] / 99; this.draw(); }
-  play(on) { this.live = on; if (!on) { cancelAnimationFrame(this.raf); this.raf = 0; } else this.draw(); }
-  wake() { if (!this.raf && this.live) this.raf = requestAnimationFrame(t => this.tick(t)); }
+  play(on) { this.live = on; if (!on) { clearTimeout(this.raf); this.raf = 0; } else this.draw(); }
+  next() { this.raf = setTimeout(() => requestAnimationFrame(t => this.tick(t)), 1000 / this.o.fps - 5); }
+  wake() { if (!this.raf && this.live) this.next(); }
   // Fast up, slow down. When the sound stops the picture settles, then nothing runs until there is something to hear.
   tick(t) {
-    this.raf = requestAnimationFrame(q => this.tick(q)); if (t - (this.was || 0) < 1000 / this.o.fps - 3) return; const d = Math.min(4, (t - (this.was || t - 16)) / 16.7); this.was = t;
+    if (!this.live) return; this.next(); const d = Math.min(4, (t - (this.was || t - 16)) / 16.7); this.was = t;
     if (performance.now() - this.heard > 350) this.to.fill(0); let sum = 0;
     for (let i = 0; i < 48; i++) { this.v[i] += (this.to[i] - this.v[i]) * (1 - Math.pow(this.to[i] > this.v[i] ? .52 : .87, d)); sum += this.v[i]; }
-    this.draw(); if (sum < .05) { this.v.fill(0); this.draw(); cancelAnimationFrame(this.raf); this.raf = 0; }
+    this.draw(); if (sum < .05) { this.v.fill(0); this.draw(); clearTimeout(this.raf); this.raf = 0; }
   }
   draw() {
     const { x: g, c } = this, W = c.width, T = c.height, { style, color } = this.o.get(), at = this.o.at, tall = at === 'left' || at === 'right', L = tall ? T : W, H = tall ? W : T; if (!W || !T) return;

@@ -192,7 +192,7 @@ static class Program {
     foreach (var p in Process.GetProcesses()) using (p) {
       try {
         string path = Native.ProcPath((uint)p.Id); if (path == null) continue;
-        bool same = packaged ? (Native.Aumid((uint)p.Id) ?? "").StartsWith(id + "!", StringComparison.OrdinalIgnoreCase) || path.IndexOf("\\" + id.Split('_')[0] + "_", StringComparison.OrdinalIgnoreCase) >= 0 : string.Equals(path, id, StringComparison.OrdinalIgnoreCase);
+        bool same = packaged ? (Native.Aumid((uint)p.Id) ?? "").StartsWith(id + "!", StringComparison.OrdinalIgnoreCase) || path.IndexOf("\\" + id.Split(new[] { '_' })[0] + "_", StringComparison.OrdinalIgnoreCase) >= 0 : string.Equals(path, id, StringComparison.OrdinalIgnoreCase);
         if (!same) continue;
         double born; try { born = (p.StartTime.ToUniversalTime() - new DateTime(1970, 1, 1)).TotalMilliseconds; } catch { return true; }
         if (born < since + 5000) return true;
@@ -245,14 +245,15 @@ static class Program {
   static object TryMic() { try { return Audio.Muted(1); } catch { return null; } }
 
   static long pIdle, pTotal;
+  static readonly System.Diagnostics.Process me = System.Diagnostics.Process.GetCurrentProcess(); static double pUsed, pAt;
   static void PollStats() {
     long i, k, u; Native.GetSystemTimes(out i, out k, out u);
     long total = k + u; double cpu = pTotal == 0 ? 0 : 1.0 - (double)(i - pIdle) / Math.Max(1, total - pTotal);
     pIdle = i; pTotal = total;
     var ms = new Native.MEMORYSTATUSEX(); ms.dwLength = (uint)Marshal.SizeOf(typeof(Native.MEMORYSTATUSEX));
     Native.GlobalMemoryStatusEx(ref ms);
-    var c = new DriveInfo("C");
-    Emit("stats", D("cpu", Math.Round(cpu * 100), "ram", (int)ms.dwMemoryLoad, "disk", Math.Round(100.0 * (c.TotalSize - c.AvailableFreeSpace) / c.TotalSize)));
+    var c = new DriveInfo("C"); me.Refresh(); double used = me.TotalProcessorTime.TotalMilliseconds, at = Environment.TickCount, load = pAt == 0 ? 0 : Math.Round(100 * (used - pUsed) / Math.Max(1, at - pAt) / Environment.ProcessorCount, 1); pUsed = used; pAt = at;
+    Emit("stats", D("cpu", Math.Round(cpu * 100), "ram", (int)ms.dwMemoryLoad, "disk", Math.Round(100.0 * (c.TotalSize - c.AvailableFreeSpace) / c.TotalSize), "mb", me.PrivateMemorySize64 / 1048576, "load", load));
   }
 
   // ---- Clipboard: only says that it changed, and whether a password manager asked for it to be left alone.

@@ -3,6 +3,8 @@ const { app, BrowserWindow, screen, ipcMain, globalShortcut, Tray, Menu, nativeI
 const fs = require('fs'), path = require('path'), os = require('os');
 const L = require('./lib/logic'), web = require('./lib/web'), { Bridge } = require('./lib/bridge'), { Discord } = require('./lib/discord');
 const DEMO = process.argv.includes('--demo') || process.platform !== 'win32', WIN = process.platform === 'win32';
+// All of Vigil's windows are its own pages, so they can share one process instead of taking one each.
+app.commandLine.appendSwitch('process-per-site'); app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess');
 if (process.env.VIGIL_DATA) app.setPath('userData', process.env.VIGIL_DATA);
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('za.vigil.app');
@@ -15,7 +17,7 @@ process.on('uncaughtException', fault); process.on('unhandledRejection', fault);
 const file = () => path.join(app.getPath('userData'), 'vigil.json');
 const defaults = () => ({
   welcomed: true, look: 'omen', photo: null, fx: true, glass: 'smoked', eyes: 'inked', font: 'standard', units: 24,
-  taskbar: true, pinned: false, me: { name: os.userInfo().username || 'You', line: 'Watching everything', picture: null }, islandTuck: true, dockHide: 'apps', guides: true, sound: { style: 'wave', at: 'bottom', size: 'mid', color: null, pill: true }, login: true, winkey: true, browserMusic: false, peeks: true, quietApps: [],
+  taskbar: true, pinned: false, me: { name: os.userInfo().username || 'You', line: 'Watching everything', picture: null }, islandTuck: true, dockShow: 'near', guides: true, sound: { style: 'wave', at: 'bottom', size: 'mid', color: null, pill: true }, login: true, winkey: true, browserMusic: false, peeks: true, quietApps: [],
   pet: { on: true, name: 'Soot', coat: 'ink' }, city: { name: 'Johannesburg', lat: -26.2, lon: 28.04 },
   widgets: [
     { id: 'w1', type: 'profile', side: 'l', x: 48, y: 64 }, { id: 'w2', type: 'habits', side: 'l', x: 48, y: 606 }, { id: 'w3', type: 'weather', side: 'l', x: 48, y: 776 },
@@ -27,7 +29,7 @@ const defaults = () => ({
 // Optional and never committed: your own starting settings, baked into a private build. See personal.example.json.
 const personal = () => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'personal.json'), 'utf8')); } catch { return {}; } };
 let S = {}, saveTimer;
-const load = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') try { fs.copyFileSync(file(), file() + '.damaged'); } catch {} } S = { ...defaults(), ...personal(), ...(c.dockTuck === false ? { dockHide: 'never' } : {}), ...c }; S.sound = { ...defaults().sound, ...S.sound }; };
+const load = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') try { fs.copyFileSync(file(), file() + '.damaged'); } catch {} } S = { ...defaults(), ...personal(), ...c }; S.sound = { ...defaults().sound, ...S.sound }; };
 const write = () => { clearTimeout(saveTimer); saveTimer = null; fs.mkdirSync(path.dirname(file()), { recursive: true }); const t = file() + '.new'; fs.writeFileSync(t, JSON.stringify(S)); fs.renameSync(t, file()); };
 const save = () => { if (!saveTimer) saveTimer = setTimeout(write, 400); };
 
@@ -67,10 +69,10 @@ function start() {
   open('desktop', { focusable: false, thickFrame: false, roundedCorners: false, hasShadow: false, skipTaskbar: true, resizable: false, movable: false, enableLargerThanScreen: true, backgroundColor: '#101018' });
   open('island', over); open('dock', { ...over, focusable: false });
   open('start', { ...over, focusable: true }); wins.start.setAlwaysOnTop(true, 'pop-up-menu'); wins.start.on('blur', () => { shutAt = Date.now(); wins.start.hide(); });
-  layout(); system(); hear();
+  layout(); system(); hear(); fitWall();
   for (const n of ['island', 'dock']) { wins[n].setAlwaysOnTop(true, 'pop-up-menu'); wins[n].setIgnoreMouseEvents(true); }
   for (const n of ['desktop', 'island', 'dock']) wins[n].once('ready-to-show', () => { if (live.desk || n === 'island') wins[n].showInactive(); if (n === 'desktop') pin(); });
-  screen.on('display-metrics-changed', layout); screen.on('display-added', layout); screen.on('display-removed', layout);
+  screen.on('display-metrics-changed', () => { layout(); fitWall(); }); screen.on('display-added', layout); screen.on('display-removed', layout);
   if (!S.welcomed) studio('welcome');
   if (S.taskbar) ask('taskbar', { hide: true }).catch(() => {});
 }
@@ -204,11 +206,12 @@ async function onClip(c) {
 const refreshWeather = () => { if (!DEMO && S.city) web.weather(S.city).then(w => set({ weather: w })).catch(() => {}); };
 const redock = () => set({ dock: L.dockItems(S.pins, live.windows) });
 const iconCache = new Map(); let appList;
+let blank; const blankPage = size => blank || (blank = (async () => { const f = path.join(app.getPath('userData'), 'nothing.vigilnone'); fs.writeFileSync(f, ''); return ask('icon', { path: f, size }); })().catch(() => null));
 
 // ---- Everything the screens can ask for
 // First run: start with the apps already pinned to the Windows taskbar.
 async function takePins() {
-  if (WIN && S.pins.some(p => /^[a-z]:\\/i.test(p.id) && !fs.existsSync(p.id))) { cfg({ pins: S.pins.filter(p => !/^[a-z]:\\/i.test(p.id) || fs.existsSync(p.id)) }); redock(); }
+  const gone = f => /^[a-z]:\\/i.test(f || '') && !fs.existsSync(f); if (WIN && S.pins.some(p => gone(p.id) || gone(p.exe))) { cfg({ pins: S.pins.filter(p => !gone(p.id) && !gone(p.exe)) }); redock(); }
   if (!WIN || S.pinned || S.pins.length) return;
   const dir = path.join(app.getPath('appData'), 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar'), pins = [];
   let files = []; try { files = fs.readdirSync(dir).filter(f => f.endsWith('.lnk')); } catch {}
@@ -218,8 +221,22 @@ async function takePins() {
   for (const n of ['File Explorer', 'Discord', 'WhatsApp', 'Spotify', 'Steam']) if (pins.length < 9 && !pins.some(p => p.name.toLowerCase() === n.toLowerCase())) { const a = byName(n); if (a) pins.push({ id: a.id, exe: null, name: n }); }
   cfg({ pins: pins.slice(0, 10), pinned: true }); redock();
 }
+// A picture takes memory by its size in pixels, not by its size on disk: an 8K wallpaper costs 130 MB to show on any screen.
+function shrink(from, to, w, h) {
+  if (!/\.(jpe?g|png)$/i.test(from)) return false; const i = nativeImage.createFromPath(from), s = i.getSize(), k = Math.max(w / s.width, h / s.height); if (i.isEmpty() || k > .87) return false;
+  const o = i.resize({ width: Math.round(s.width * k), height: Math.round(s.height * k), quality: 'best' }); fs.writeFileSync(to, /png$/i.test(to) ? o.toPNG() : o.toJPEG(93)); return true;
+}
+function fitWall() {
+  const p = S.photo; if (!p || !/\.(jpe?g|png)$/i.test(p)) return set({ wall: null });
+  try {
+    const d = screen.getPrimaryDisplay(), w = Math.round(d.bounds.width * d.scaleFactor), h = Math.round(d.bounds.height * d.scaleFactor), dir = path.join(app.getPath('userData'), 'wall'), t = fs.statSync(p);
+    const to = path.join(dir, require('crypto').createHash('sha1').update([p, t.mtimeMs, t.size, w, h].join('|')).digest('hex').slice(0, 16) + '.jpg'); if (live.wall === to) return;
+    if (!fs.existsSync(to)) { fs.mkdirSync(dir, { recursive: true }); for (const f of fs.readdirSync(dir)) fs.rmSync(path.join(dir, f), { force: true }); if (!shrink(p, to, w, h)) return set({ wall: null }); }
+    set({ wall: to });
+  } catch (e) { fault(e); set({ wall: null }); }
+}
 // Vigil keeps its own copy, so moving or deleting the original never empties the card.
-const wear = async (which, ext, put) => { const dir = path.join(app.getPath('userData'), 'me'), p = path.join(dir, `${which}-${Date.now()}.${ext}`); await fs.promises.mkdir(dir, { recursive: true }); await put(p); cfg({ me: { ...S.me, [which]: p, ...(which === 'picture' ? { px: 50, py: 50, zoom: 1 } : {}) } }); for (const f of await fs.promises.readdir(dir)) if (f.startsWith(which + '-') && f !== path.basename(p)) fs.promises.unlink(path.join(dir, f)).catch(() => {}); return true; };
+const wear = async (which, ext, put) => { const dir = path.join(app.getPath('userData'), 'me'), p = path.join(dir, `${which}-${Date.now()}.${ext}`); await fs.promises.mkdir(dir, { recursive: true }); await put(p); shrink(p, p, 1100, 1100); cfg({ me: { ...S.me, [which]: p, ...(which === 'picture' ? { px: 50, py: 50, zoom: 1 } : {}) } }); for (const f of await fs.promises.readdir(dir)) if (f.startsWith(which + '-') && f !== path.basename(p)) fs.promises.unlink(path.join(dir, f)).catch(() => {}); return true; };
 const PIC = /\.(jpe?g|png|webp|gif|avif)$/i, wearFile = (which, from) => PIC.test(from) && wear(which, path.extname(from).slice(1).toLowerCase(), to => fs.promises.copyFile(from, to));
 const pickMe = async which => { const p = (await pickImages(false))[0]; if (p) await wearFile(which === 'banner' ? 'banner' : 'picture', p); };
 const pasteMe = async () => { for (const i of await clipboard.read().catch(() => [])) { const t = i.types.find(x => x.startsWith('image/')); if (!t) continue; const img = nativeImage.createFromBuffer(Buffer.from(await (await i.getType(t)).arrayBuffer())); if (!img.isEmpty()) return wear('picture', 'png', to => fs.promises.writeFile(to, img.toPNG())); } return false; };
@@ -227,7 +244,7 @@ const launch = id => /^[a-z]:\\|^\\\\/i.test(id) ? shell.openPath(id) : require(
 const pickImages = async (many, video) => { const r = await dialog.showOpenDialog(wins.studio && !wins.studio.isDestroyed() ? wins.studio : null, { properties: ['openFile', ...(many ? ['multiSelections'] : [])], filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', ...(video ? ['mp4', 'webm'] : [])] }] }); return r.canceled ? [] : r.filePaths; };
 const actions = {
   zone: (n, z) => { if (zones[n]) zones[n] = z; },
-  cfg: p => { const ok = Object.keys(defaults()); cfg(Object.fromEntries(Object.entries(p).filter(([k]) => ok.includes(k)))); if ('pins' in p) redock(); if ('sound' in p || 'widgets' in p) hear(); if ('city' in p) refreshWeather(); if ('taskbar' in p) { setTimeout(layout, 700); ask('taskbar', { hide: !!p.taskbar }).then(layout).catch(() => {}); trayMenu(); } if (['login', 'winkey', 'browserMusic'].some(k => k in p)) system(); },
+  cfg: p => { const ok = Object.keys(defaults()); cfg(Object.fromEntries(Object.entries(p).filter(([k]) => ok.includes(k)))); if ('pins' in p) redock(); if ('sound' in p || 'widgets' in p) hear(); if ('city' in p) refreshWeather(); if ('photo' in p) fitWall(); if ('taskbar' in p) { setTimeout(layout, 700); ask('taskbar', { hide: !!p.taskbar }).then(layout).catch(() => {}); trayMenu(); } if (['login', 'winkey', 'browserMusic'].some(k => k in p)) system(); },
   studio, edit: on => { set({ edit: on }); }, tab: t => { set({ tab: { name: t, key: Date.now() } }); wins.island.focus(); },
   media: (a, pos) => { if (DEMO) { if (a === 'toggle') set({ media: { ...live.media, playing: !live.media.playing, pos: live.media.pos, at: Date.now() } }); return; } return ask('media', { a, pos }); },
   volume: v => ask('volume', { v }), mute: on => ask('mute', { on }), appVolume: (a, v) => ask('app.volume', { app: a, v }), watchAudio: on => ask('audio.watch', { on }),
@@ -259,7 +276,13 @@ const actions = {
   appClose: id => Promise.all((live.dock.find(x => x.id === id) || { wins: [] }).wins.map(w => ask('window.close', { hwnd: w.hwnd }))),
   pinApp: a => { cfg({ pins: S.pins.some(p => p.id === a.id) ? S.pins.filter(p => p.id !== a.id) : [...S.pins, { id: a.id, exe: a.exe || null, name: a.name }] }); redock(); },
   launch: id => { launch(id); }, apps: async () => appList || (appList = DEMO ? demo.apps : await ask('apps')), files: q => DEMO ? demo.files.filter(f => f.name.toLowerCase().includes(q.toLowerCase())) : ask('files', { q }),
-  icon: async (id, hwnd, size = 96) => { if (DEMO) return null; const p = /^[a-z]:\\/i.test(id) ? id : `shell:AppsFolder\\${id}`; if (!iconCache.has(p)) iconCache.set(p, ask('icon', { path: p, size, hwnd }).catch(async e => { if (!/^[a-z]:\\/i.test(p)) throw e; const i = await app.getFileIcon(p, { size: 'large' }); if (i.isEmpty()) throw e; return i.toDataURL(); }).catch(() => { setTimeout(() => iconCache.delete(p), 5000); return null; })); return iconCache.get(p); },
+  icon: async (id, hwnd, size = 96) => {
+    if (DEMO) return null; const file = f => /^[a-z]:\\/i.test(f || ''), p = file(id) ? id : `shell:AppsFolder\\${id}`; if (iconCache.has(p)) return iconCache.get(p);
+    const from = q => ask('icon', { path: q, size, hwnd }).catch(async e => { if (!file(q)) throw e; const i = await app.getFileIcon(q, { size: 'large' }); if (i.isEmpty()) throw e; return i.toDataURL(); });
+    // Windows answers with a blank page when it has no icon for something. The program itself usually has one; failing that, the first letter looks better.
+    const find = async () => { const i = await from(p), none = await blankPage(size); if (i !== none) return i; const exe = (S.pins.find(x => x.id === id) || {}).exe; if (!file(exe) || !fs.existsSync(exe)) return null; const j = await from(exe); return j === none ? null : j; };
+    iconCache.set(p, find().catch(() => { setTimeout(() => iconCache.delete(p), 5000); return null; })); return iconCache.get(p);
+  },
   places: web.places, pickPhoto: async () => (await pickImages(false, true))[0] || null, pickMe, pasteMe, dropMe: p => wearFile('picture', String(p)), changePicture: () => { actions.studio('card'); setTimeout(() => pickMe('picture').catch(fault), 450); },
   peekTaskbar: () => { ask('taskbar', { hide: false }).catch(() => {}); clearTimeout(actions.t); actions.t = setTimeout(() => { if (S.taskbar && live.desk) ask('taskbar', { hide: true }).catch(() => {}); }, 9000); }, pickPhotos: async () => { const p = await pickImages(true); if (p.length) cfg({ photos: [...S.photos, ...p].slice(-30) }); }, pickBoard: () => pickImages(true),
   settings: u => { if (/^ms-(settings|availablenetworks):/.test(u)) shell.openExternal(u); }, link: u => { if (/^https:\/\//.test(u)) shell.openExternal(u); },
@@ -268,7 +291,10 @@ const actions = {
   openFriends: () => { friendIds.forEach(i => gone.add(i)); friendIds.clear(); set({ friends: 0 }); shell.openExternal('discord://-/channels/@me'); },
   openClaude: () => { claudeNews = claudeNews.map(m => ({ ...m, read: true })); claude(); shell.openExternal('claude:'); },
   faults: () => faults.slice(0, 5),
-  weight: () => ({ mb: Math.round(app.getAppMetrics().reduce((a, p) => a + (p.memory.privateBytes || p.memory.workingSetSize), 0) / 1024), cpu: Math.round(app.getAppMetrics().reduce((a, p) => a + p.cpu.percentCPUUsage, 0) * 10) / 10, parts: app.getAppMetrics().length }),
+  weight: () => {
+    const all = app.getAppMetrics(), mb = f => Math.round(all.filter(f).reduce((a, p) => a + (p.memory.privateBytes || p.memory.workingSetSize), 0) / 1024), own = live.stats || {};
+    return { mb: mb(() => true) + (own.mb || 0), graphics: mb(p => p.type === 'GPU'), pages: mb(p => p.type === 'Tab'), helper: own.mb || 0, cpu: Math.round((all.reduce((a, p) => a + p.cpu.percentCPUUsage, 0) + (own.load || 0)) * 10) / 10, parts: all.length + (bridge ? 1 : 0) };
+  },
   openMusic: () => shell.openExternal('spotify:'), startMenu, hideStart: () => wins.start.hide(),
   power: k => { if (!WIN) return; const c = { lock: ['rundll32.exe', ['user32.dll,LockWorkStation']], sleep: ['rundll32.exe', ['powrprof.dll,SetSuspendState', '0,1,0']], restart: ['shutdown.exe', ['/r', '/t', '0']], off: ['shutdown.exe', ['/s', '/t', '0']] }[k]; if (c) require('child_process').spawn(c[0], c[1], { detached: true, stdio: 'ignore' }).unref(); },
   recorded: async buf => { const f = path.join(app.getPath('videos'), `Vigil ${L.dayKey()} ${new Date().toTimeString().slice(0, 8).replace(/:/g, '.')}.webm`); await fs.promises.writeFile(f, Buffer.from(buf)); await actions.shelfAdd([f]); peek({ kind: 'note', icon: 'video', title: 'Recording saved', text: 'It is on your shelf and in Videos.' }); },
