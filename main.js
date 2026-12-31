@@ -14,7 +14,7 @@ process.on('uncaughtException', fault); process.on('unhandledRejection', fault);
 // ---- What Vigil remembers. One JSON file, written safely.
 const file = () => path.join(app.getPath('userData'), 'vigil.json');
 const defaults = () => ({
-  welcomed: true, look: 'omen', photo: null, fx: true, glass: 'smoked', font: 'standard', units: 24,
+  welcomed: true, look: 'omen', photo: null, fx: true, glass: 'smoked', eyes: 'inked', font: 'standard', units: 24,
   taskbar: true, pinned: false, me: { name: os.userInfo().username || 'You', line: 'Watching everything', picture: null }, islandTuck: true, dockTuck: true, login: true, winkey: true, browserMusic: false, peeks: true, quietApps: [],
   pet: { on: true, name: 'Soot', coat: 'ink' }, city: { name: 'Johannesburg', lat: -26.2, lon: 28.04 },
   widgets: [
@@ -127,7 +127,7 @@ function onNotifications(list) {
   for (const m of raw) {
     if (gone.has(m.id)) continue;
     if (L.isFriend(m)) { friendIds.add(m.id); continue; }
-    if (/claude/i.test(`${m.appName} ${m.aumid}`)) { if (!claudeNews.some(x => x.id === m.id)) claudeNews = [m, ...claudeNews].slice(0, 10); continue; }
+    if (/claude/i.test(`${m.appName} ${m.aumid}`)) { if (!claudeNews.some(x => x.id === m.id)) claudeNews = [m, ...claudeNews].sort((a, b) => b.at - a.at).slice(0, 10); continue; }
     if (m.app && !L.ringing([m], m.at) && !hist.some(x => x.id === m.id)) hist.push(m);
   }
   hist = hist.sort((a, b) => b.at - a.at).slice(0, 60); set({ messages: hist, friends: friendIds.size }); claude();
@@ -202,11 +202,13 @@ const iconCache = new Map(); let appList;
 // ---- Everything the screens can ask for
 // First run: start with the apps already pinned to the Windows taskbar.
 async function takePins() {
+  if (WIN && S.pins.some(p => /^[a-z]:\\/i.test(p.id) && !fs.existsSync(p.id))) { cfg({ pins: S.pins.filter(p => !/^[a-z]:\\/i.test(p.id) || fs.existsSync(p.id)) }); redock(); }
   if (!WIN || S.pinned || S.pins.length) return;
   const dir = path.join(app.getPath('appData'), 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar'), pins = [];
   let files = []; try { files = fs.readdirSync(dir).filter(f => f.endsWith('.lnk')); } catch {}
   const list = await actions.apps().catch(() => []) || [], byName = n => list.find(a => a.name.toLowerCase() === n.toLowerCase());
   for (const f of files) { try { const l = shell.readShortcutLink(path.join(dir, f)), name = path.basename(f, '.lnk'), hit = byName(name); if (hit) pins.push({ id: hit.id, exe: l.target || null, name }); else if (l.target) pins.push({ id: l.target, exe: l.target, name }); } catch {} }
+  for (let i = pins.length; i--;) if (/^[a-z]:\\/i.test(pins[i].id) && !fs.existsSync(pins[i].id)) pins.splice(i, 1);
   for (const n of ['File Explorer', 'Discord', 'WhatsApp', 'Spotify', 'Steam']) if (pins.length < 9 && !pins.some(p => p.name.toLowerCase() === n.toLowerCase())) { const a = byName(n); if (a) pins.push({ id: a.id, exe: null, name: n }); }
   cfg({ pins: pins.slice(0, 10), pinned: true }); redock();
 }

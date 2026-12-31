@@ -96,7 +96,7 @@ function drawPeek() {
   else e.replaceChildren(ic(p.icon, 28), h('div', { class: 'grow' }, h('div', { class: 'h' }, p.title), h('div', { class: 'dim' }, p.text)));
   zones();
 }
-const inkEl = document.getElementById('ink'); inkEl.append(inkBand(720, 92, 1337, 26));
+const inkEl = document.getElementById('ink'); let inkOf = null; const inkIn = () => { if (inkOf === st.cfg.eyes) return; inkOf = st.cfg.eyes; inkEl.replaceChildren(...(inkOf === 'off' ? [] : [inkBand(720, 92, 1337, 26)])); document.body.classList.toggle('plain', inkOf === 'off'); zones(); };
 // Tell the main process which part of this see-through window takes clicks.
 function zones() {
   const tuck = isle.classList.contains('tuck') && !open && !st.peek, w = open ? 660 : st.peek ? (st.peek.kind === 'call' ? 480 : 440) : 250, ht = open ? HEIGHT[tab] : st.peek ? 84 : 34;
@@ -115,6 +115,7 @@ let lastLine = -1; function follow(now) {
   const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; }; if (st.call) set('dur', mmss((Date.now() - st.call.since) / 1000)); if (st.timer) { set('clock', mmss(left(st.timer))); const w = document.getElementById('twall'); if (w) [...w.querySelectorAll('.blk')].forEach((b, i) => b.classList.toggle('lit', i < Math.round((1 - left(st.timer) / st.timer.total) * 24))); }
 }
 boot(() => {
+  watch(['cfg'], inkIn);
   watch(['media', 'call', 'timer', 'weather', 'cfg', 'recording', 'messages'], drawPill); watch(['peek', 'call'], drawPeek); watch(['front', 'cfg', 'peek', 'call', 'timer'], tuck);
   watch(['call', 'messages'], drawTabs); watch(['call'], () => { if (!st.call && tab === 'call') pick('music'); });
   const DEP = { music: ['media', 'lyrics'], chat: ['messages'], call: ['call'], sound: ['audio'], timer: ['timer', 'cfg'], tasks: ['cfg'], clips: ['clips'], shelf: ['shelf'], quick: ['audio', 'warm', 'recording', 'cfg'] };

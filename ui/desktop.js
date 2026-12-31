@@ -10,7 +10,7 @@ function wallpaper() {
 }
 // Moving air is only worth drawing when the desktop can be seen.
 const breathe = () => { const on = st.cfg.fx && !st.quiet && !(st.front && st.front.max) && st.desk; air.play(on); const v = document.getElementById('film'); if (v) on || (!st.cfg.fx && !st.quiet && st.desk && !(st.front && st.front.max)) ? v.play().catch(() => {}) : v.pause(); document.getElementById('air').style.opacity = st.cfg.fx ? 1 : 0; };
-function draw(w) { const el = els.get(w.id), d = WIDGETS[w.type]; if (!el || !d || st.quiet) return; const f = document.activeElement && el.contains(document.activeElement); if (f) document.activeElement.blur(); el.replaceChildren(btn('x', `Remove ${d.name}`, () => run('cfg', { widgets: st.cfg.widgets.filter(x => x.id !== w.id) }), 'gone'), ...[d.draw()].flat(9)); }
+function draw(w) { const el = els.get(w.id), d = WIDGETS[w.type]; if (!el || !d || st.quiet) return; const f = document.activeElement && el.contains(document.activeElement); if (f) document.activeElement.blur(); el.replaceChildren(btn('x', `Remove ${d.name}`, () => run('cfg', { widgets: st.cfg.widgets.filter(x => x.id !== w.id) }), 'gone'), ...[d.draw()].flat(9).filter(x => x != null && x !== false)); el.classList.toggle('plain', st.cfg.eyes === 'off'); }
 function place() {
   const want = new Set(st.cfg.widgets.map(w => w.id)); for (const [id, e] of els) if (!want.has(id)) { e.remove(); els.delete(id); }
   for (const w of st.cfg.widgets) { const d = WIDGETS[w.type]; if (!d) continue; let e = els.get(w.id); if (!e) { e = h('section', { class: `w ${d.cls || w.type} ${d.bare ? 'bare' : ''}`, 'aria-label': d.name }); e.addEventListener('pointerdown', ev => grab(ev, w.id)); board.append(e); els.set(w.id, e); draw(w); }

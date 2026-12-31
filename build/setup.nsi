@@ -3,6 +3,7 @@ Name "Vigil"
 OutFile "../dist/Vigil-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Vigil"
 RequestExecutionLevel user
+AutoCloseWindow true
 ; Smaller download by default. Use FAST=1 while testing: a bigger file, built in seconds.
 !ifdef FAST
 SetCompressor zlib

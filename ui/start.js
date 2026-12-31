@@ -1,5 +1,5 @@
 const q = document.getElementById('q'), body = document.getElementById('body'), foot = document.getElementById('foot'); let apps = [], hits = [], sel = 0, n = 0, sure = '';
-document.getElementById('ink').append(inkBand(780, 96, 2027, 24));
+const inkS = document.getElementById('ink'); let inkOf = null; const inkIn = () => { if (inkOf === st.cfg.eyes) return; inkOf = st.cfg.eyes; inkS.replaceChildren(...(inkOf === 'off' ? [] : [inkBand(780, 96, 2027, 24)])); };
 const go = r => { run('hideStart'); r.path ? run('openPath', r.path) : run('launch', r.id); };
 const JUNK = /uninstall|readme|release notes|documentation|website|help$|manual|\(online\)|on the web/i;
 function home() {
@@ -20,4 +20,4 @@ q.addEventListener('input', find); addEventListener('keydown', e => { if (e.key 
 // Restart and shut down need a second press, so nobody loses work to a stray click.
 function drawFoot() { const p = (i, t, k, twice) => h('button', { class: 'b' + (sure === k ? ' end' : ''), onclick: () => { if (twice && sure !== k) { sure = k; drawFoot(); setTimeout(() => { sure = ''; drawFoot(); }, 4000); return; } run('hideStart'); run('power', k); } }, ic(i), sure === k ? `Press again to ${t.toLowerCase()}` : t); foot.replaceChildren(h('div', { class: 'grow nm cut' }, st.cfg.me.name), btn('settings', 'Vigil settings', () => { run('hideStart'); run('studio', 'looks'); }), p('lock', 'Lock', 'lock'), p('moon', 'Sleep', 'sleep'), p('rotate-ccw', 'Restart', 'restart', true), p('power', 'Shut down', 'off', true)); }
 async function load() { apps = await run('apps').catch(() => []) || []; find(); }
-boot(() => { load(); drawFoot(); watch(['cfg'], () => { drawFoot(); if (!q.value) home(); else find(); }); watch(['opened'], p => { if (!('opened' in p) || !p.opened) return; q.value = ''; sure = ''; drawFoot(); body.scrollTop = 0; if (!apps.length) load(); else find(); setTimeout(() => q.focus(), 30); }); });
+boot(() => { load(); drawFoot(); watch(['cfg'], () => { inkIn(); drawFoot(); if (!q.value) home(); else find(); }); watch(['opened'], p => { if (!('opened' in p) || !p.opened) return; q.value = ''; sure = ''; drawFoot(); body.scrollTop = 0; if (!apps.length) load(); else find(); setTimeout(() => q.focus(), 30); }); });
