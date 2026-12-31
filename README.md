@@ -16,13 +16,13 @@ A dark front page for Windows 10 and 11. It replaces the desktop, the taskbar an
 
 ## What it does
 
-- **Desktop:** four inked looks, three cat and dog themes and ten calmer places, or your own picture or video. Widgets for Discord, Claude, music, clock, weather, habits, tasks, notes, countdown, water, moon, photos and PC health, each with an on/off switch.
+- **Desktop:** four inked looks, three cat and dog themes, eleven Formula 1 teams and ten calmer places, or your own picture or video. Widgets for Discord, Claude, music, clock, weather, habits, tasks, notes, countdown, water, moon, photos and PC health, each with an on/off switch.
 - **Your card:** a profile card you can dress up: profile picture (pick, paste or drop one, then zoom and position it), name style, theme colours, banner, picture decoration, nameplate, frame and a drifting effect.
 - **Sound wave:** follows whatever your speakers are playing, along any edge of the screen or as a widget, in seven styles. The sound is measured and thrown away, never recorded.
 - **Top bar:** move the mouse to the top of the screen for music with synced words, messages, calls, a volume for every app, a focus timer, tasks, the last 24 things you copied, a shelf for files, and screen recording.
 - **Dock and Start:** your taskbar pins, open windows, real app icons, and a Start menu on the Windows key.
 - **Calls:** who is in your Discord call and who is talking, with mute, deafen and leave. WhatsApp calls can be muted, answered and left.
-- **A pet on the dock:** a crow who walks along it, or a cat or dog who hugs it from behind and peeks over.
+- **A pet on the dock:** a crow who walks along it, a cat or dog who hugs it from behind and peeks over, or a race car that launches off one end and comes back in from the other.
 - **Themes:** one pick changes the wallpaper, colours, card, dock and pet together, and picking an ordinary look puts your own card back. Each theme is one file in `ui/themes`; the fields are at the top of `ui/themes.js`.
 - **Games first:** everything hides, stops drawing and lets go of the keyboard while a game is full screen.
 
