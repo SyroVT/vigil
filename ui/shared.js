@@ -71,7 +71,7 @@ const songPos = m => !m ? 0 : m.playing ? Math.min(m.len || 1e9, m.pos + Math.ma
 const left = t => t.running ? Math.max(0, (t.ends - Date.now()) / 1000) : t.left;
 const today = (d = new Date()) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'now' : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`; };
-const url = p => p.startsWith('data:') ? p : 'file:///' + encodeURI(p.replace(/\\/g, '/').replace(/^\//, '')).replace(/[?#]/g, encodeURIComponent);
+const url = p => /^(data|https):/.test(p) ? p : 'file:///' + encodeURI(p.replace(/\\/g, '/').replace(/^\//, '')).replace(/[?#]/g, encodeURIComponent);
 const slider = (v, f, label) => h('input', { type: 'range', min: 0, max: 100, value: Math.round(v * 100), 'aria-label': label, style: `--v:${Math.round(v * 100)}%`, oninput: e => { e.target.style.setProperty('--v', e.target.value + '%'); clearTimeout(e.target.t); e.target.t = setTimeout(() => f(e.target.value / 100), 40); } });
 // App icons come from Windows itself. Until one arrives, or in the demo, the first letter stands in.
 const seenIcons = {};

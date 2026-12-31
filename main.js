@@ -1,7 +1,7 @@
 'use strict';
 const { app, BrowserWindow, screen, ipcMain, globalShortcut, Tray, Menu, nativeImage, clipboard, ClipboardItem, shell, dialog, safeStorage, session, desktopCapturer } = require('electron');
 const fs = require('fs'), path = require('path'), os = require('os');
-const L = require('./lib/logic'), web = require('./lib/web'), { Bridge } = require('./lib/bridge'), { Discord } = require('./lib/discord');
+const L = require('./lib/logic'), web = require('./lib/web'), { Bridge } = require('./lib/bridge'), { Discord } = require('./lib/discord'), gif = require('./lib/gifs');
 const DEMO = process.argv.includes('--demo') || process.platform !== 'win32', WIN = process.platform === 'win32';
 // All of Vigil's windows are its own pages, so they can share one process instead of taking one each.
 app.commandLine.appendSwitch('process-per-site'); app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess');
@@ -33,7 +33,7 @@ const load = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(file(), 'u
 const write = () => { clearTimeout(saveTimer); saveTimer = null; fs.mkdirSync(path.dirname(file()), { recursive: true }); const t = file() + '.new'; fs.writeFileSync(t, JSON.stringify(S)); fs.renameSync(t, file()); };
 const save = () => { if (!saveTimer) saveTimer = setTimeout(write, 400); };
 
-const live = { demo: DEMO, media: null, lyrics: [], messages: [], call: null, audio: null, windows: [], dock: [], stats: null, clips: [], shelf: [], weather: null, front: {}, quiet: false, timer: null, status: {}, discord: { state: 'off' }, peek: null, desk: true, warm: false, edit: false, recording: false, micApps: [], friends: 0, claude: { open: false, tasks: [], news: [] } };
+const live = { demo: DEMO, media: null, lyrics: [], messages: [], call: null, audio: null, windows: [], dock: [], stats: null, clips: [], shelf: [], weather: null, front: {}, quiet: false, timer: null, status: {}, discord: { state: 'off' }, gifs: false, peek: null, desk: true, warm: false, edit: false, recording: false, micApps: [], friends: 0, claude: { open: false, tasks: [], news: [] } };
 const wins = {};
 const all = () => Object.values(wins).filter(w => w && !w.isDestroyed());
 const push = p => { for (const w of all()) w.webContents.send('state', p); };
@@ -235,11 +235,22 @@ function fitWall() {
     set({ wall: to });
   } catch (e) { fault(e); set({ wall: null }); }
 }
+const middle = which => which === 'banner' ? { bannerStill: null, bx: 50, by: 50, bz: 1 } : { pictureStill: null, px: 50, py: 50, zoom: 1 }, side = which => which === 'banner' ? 'banner' : 'picture';
 // Vigil keeps its own copy, so moving or deleting the original never empties the card.
-const wear = async (which, ext, put) => { const dir = path.join(app.getPath('userData'), 'me'), p = path.join(dir, `${which}-${Date.now()}.${ext}`); await fs.promises.mkdir(dir, { recursive: true }); await put(p); shrink(p, p, 1100, 1100); cfg({ me: { ...S.me, [which]: p, ...(which === 'picture' ? { px: 50, py: 50, zoom: 1 } : {}) } }); for (const f of await fs.promises.readdir(dir)) if (f.startsWith(which + '-') && f !== path.basename(p)) fs.promises.unlink(path.join(dir, f)).catch(() => {}); return true; };
+const wear = async (which, ext, put) => { const dir = path.join(app.getPath('userData'), 'me'), p = path.join(dir, `${which}-${Date.now()}.${ext}`); await fs.promises.mkdir(dir, { recursive: true }); await put(p); shrink(p, p, 1100, 1100); cfg({ me: { ...S.me, [which]: p, ...middle(which) } }); for (const f of await fs.promises.readdir(dir)) if (f.startsWith(which + '-') && f !== path.basename(p)) fs.promises.unlink(path.join(dir, f)).catch(() => {}); return true; };
 const PIC = /\.(jpe?g|png|webp|gif|avif)$/i, wearFile = (which, from) => PIC.test(from) && wear(which, path.extname(from).slice(1).toLowerCase(), to => fs.promises.copyFile(from, to));
-const pickMe = async which => { const p = (await pickImages(false))[0]; if (p) await wearFile(which === 'banner' ? 'banner' : 'picture', p); };
-const pasteMe = async () => { for (const i of await clipboard.read().catch(() => [])) { const t = i.types.find(x => x.startsWith('image/')); if (!t) continue; const img = nativeImage.createFromBuffer(Buffer.from(await (await i.getType(t)).arrayBuffer())); if (!img.isEmpty()) return wear('picture', 'png', to => fs.promises.writeFile(to, img.toPNG())); } return false; };
+const pickMe = async which => { const p = (await pickImages(false))[0]; if (p) await wearFile(side(which), p); };
+const pasteMe = async which => { for (const i of await clipboard.read().catch(() => [])) { const t = i.types.find(x => x.startsWith('image/')); if (!t) continue; const img = nativeImage.createFromBuffer(Buffer.from(await (await i.getType(t)).arrayBuffer())); if (!img.isEmpty()) return wear(side(which), 'png', to => fs.promises.writeFile(to, img.toPNG())); } return false; };
+// GIF search. The key is yours, encrypted by Windows, and never sent to a page. A picked GIF is only a link: KLIPY does not allow copies.
+let gifKey = null; const gifFile = () => path.join(app.getPath('userData'), 'klipy.key');
+const gifOn = () => { try { gifKey = safeStorage.decryptString(fs.readFileSync(gifFile())); } catch { gifKey = null; } live.gifs = !!gifKey; };
+const gifDrop = () => { gifKey = null; fs.rmSync(gifFile(), { force: true }); set({ gifs: false }); };
+const gifSave = async k => {
+  if (!k) return gifDrop(); if (!/^[\w-]{16,200}$/.test(k)) throw new Error('That does not look like a KLIPY key. It is one long run of letters and numbers.');
+  await gif.find(k, ''); if (!DEMO) { if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows could not encrypt the KLIPY key, so it was not saved.'); fs.writeFileSync(gifFile(), safeStorage.encryptString(k)); } gifKey = k; set({ gifs: true });
+};
+const gifFind = async (q, page) => { if (!gifKey) return { key: true }; try { return await gif.find(gifKey, q, Math.max(1, page | 0)); } catch (e) { if (e.code !== 'key') throw e; throw new Error('KLIPY stopped accepting your key. Press Change key and paste a new one.'); } };
+const gifUse = (which, g) => { which = side(which); if (!g || !gif.ours(g.src)) throw new Error('That GIF would not open. Pick another one.'); cfg({ me: { ...S.me, ...middle(which), [which]: g.src, [which + 'Still']: gif.ours(g.still) ? g.still : null } }); };
 const launch = id => /^[a-z]:\\|^\\\\/i.test(id) ? shell.openPath(id) : require('child_process').spawn('explorer.exe', [`shell:AppsFolder\\${id}`], { detached: true, stdio: 'ignore' }).unref();
 const pickImages = async (many, video) => { const r = await dialog.showOpenDialog(wins.studio && !wins.studio.isDestroyed() ? wins.studio : null, { properties: ['openFile', ...(many ? ['multiSelections'] : [])], filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', ...(video ? ['mp4', 'webm'] : [])] }] }); return r.canceled ? [] : r.filePaths; };
 const actions = {
@@ -283,8 +294,9 @@ const actions = {
     const find = async () => { const i = await from(p), none = await blankPage(size); if (i !== none) return i; const exe = (S.pins.find(x => x.id === id) || {}).exe; if (!file(exe) || !fs.existsSync(exe)) return null; const j = await from(exe); return j === none ? null : j; };
     iconCache.set(p, find().catch(() => { setTimeout(() => iconCache.delete(p), 5000); return null; })); return iconCache.get(p);
   },
-  places: web.places, pickPhoto: async () => (await pickImages(false, true))[0] || null, pickMe, pasteMe, dropMe: p => wearFile('picture', String(p)), changePicture: () => { actions.studio('card'); setTimeout(() => pickMe('picture').catch(fault), 450); },
+  places: web.places, pickPhoto: async () => (await pickImages(false, true))[0] || null, pickMe, pasteMe, dropMe: (p, which) => wearFile(side(which), String(p)), changePicture: () => { actions.studio('card'); setTimeout(() => pickMe('picture').catch(fault), 450); },
   peekTaskbar: () => { ask('taskbar', { hide: false }).catch(() => {}); clearTimeout(actions.t); actions.t = setTimeout(() => { if (S.taskbar && live.desk) ask('taskbar', { hide: true }).catch(() => {}); }, 9000); }, pickPhotos: async () => { const p = await pickImages(true); if (p.length) cfg({ photos: [...S.photos, ...p].slice(-30) }); }, pickBoard: () => pickImages(true),
+  gifs: gifFind, gifKey: gifSave, gifUse,
   settings: u => { if (/^ms-(settings|availablenetworks):/.test(u)) shell.openExternal(u); }, link: u => { if (/^https:\/\//.test(u)) shell.openExternal(u); },
   desk: on => { live.desk = on; system(); hear(); set({ desk: on }); for (const n of ['desktop', 'dock']) on ? wins[n].showInactive() : wins[n].hide(); if (on) pin(); if (S.taskbar) ask('taskbar', { hide: on }).catch(() => {}); setTimeout(layout, 700); trayMenu(); },
   widget: (t, on) => { if (!on) return cfg({ widgets: S.widgets.filter(w => w.type !== t) }); if (S.widgets.some(w => w.type === t)) return; const high = screen.getPrimaryDisplay().bounds.height, spot = { track: { id: 'w' + Date.now(), type: t, side: 'c', x: 0, y: high - 400 }, hum: { id: 'w' + Date.now(), type: t, side: 'c', x: 0, y: high - 540 } }[t] || defaults().widgets.find(w => w.type === t), n = S.widgets.filter(w => w.side === 'l' && w.x > 700).length; cfg({ widgets: [...S.widgets, spot || { id: 'w' + Date.now(), type: t, side: 'l', x: 736 + (n % 2) * 40, y: 72 + n * 130 }] }); },
@@ -317,7 +329,7 @@ app.on('second-instance', () => studio());
 app.on('window-all-closed', () => {});
 app.on('will-quit', () => { globalShortcut.unregisterAll(); if (saveTimer) write(); discord.stop(); if (bridge) bridge.stop(); });
 app.whenReady().then(() => {
-  load();
+  load(); gifOn();
   session.defaultSession.setPermissionRequestHandler((w, p, cb) => cb(p === 'media' || p === 'display-capture'));
   session.defaultSession.setDisplayMediaRequestHandler((r, cb) => desktopCapturer.getSources({ types: ['screen'] }).then(s => cb({ video: s[0], audio: WIN ? 'loopback' : undefined })));
   if (bridge) {

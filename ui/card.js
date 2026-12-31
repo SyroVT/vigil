@@ -1,5 +1,5 @@
 // Your card: everything about how it looks, and the pieces it is dressed with. All of it is drawn here.
-const ME = { name: 'You', line: '', status: 'online', picture: null, px: 50, py: 50, zoom: 1, banner: null, c1: null, c2: null, plate: 'none', deco: 'none', font: 'grenze', fill: 'solid', n1: null, n2: null, effect: 'none', frame: 'inked' };
+const ME = { name: 'You', line: '', status: 'online', picture: null, px: 50, py: 50, zoom: 1, banner: null, bx: 50, by: 50, bz: 1, pictureStill: null, bannerStill: null, c1: null, c2: null, plate: 'none', deco: 'none', font: 'grenze', fill: 'solid', n1: null, n2: null, effect: 'none', frame: 'inked' };
 const me = () => ({ ...ME, ...st.cfg.me });
 const STATUS = { online: ['Online', '#45a366'], away: ['Away', '#e0a030'], busy: ['Do not disturb', '#d8402f'], hidden: ['Invisible', '#8a8488'] };
 const NAMEFONT = { grenze: ['Grenze', 600, 1], cinzel: ['Cinzel', 600, .84], pirata: ['Pirata', 400, 1.12], metal: ['MetalMania', 400, 1.02], bebas: ['Bebas', 400, 1.12], clean: ['Instrument', 700, .84], easy: ['Lexend', 600, .8], mono: ['Mono', 700, .7] };
@@ -12,7 +12,14 @@ const THEMES = { look: ['Match the look', null, null], blood: ['Smoke', '#5d5759
 
 // The round picture. It can sit anywhere in its circle and be zoomed; left edge = px * (circle - zoomed width), so the two never leave a gap.
 const aim = (i, a) => { i.style.objectPosition = i.style.transformOrigin = `${a.px}% ${a.py}%`; i.style.transform = `scale(${a.zoom})`; };
-function face(c) { const f = h('div', { class: 'face' }); if (!c.picture) { f.append(block(true)); return f; } const i = h('img', { src: url(c.picture), alt: '', draggable: 'false', onerror: () => f.replaceChildren(block(true)) }); aim(i, c); f.append(i); return f; }
+function face(c, still) { const f = h('div', { class: 'face' }); if (!c.picture) { f.append(block(true)); return f; } const i = moving(still && c.pictureStill || c.picture, c.pictureStill, () => f.replaceChildren(block(true))); aim(i, c); f.append(i); return f; }
+const spot = c => ({ px: c.bx, py: c.by, zoom: c.bz });
+// A picture, or a GIF from the picker, which is a short silent video. One that will not load, like before the Wi-Fi is up, stays out of sight and tries again.
+function moving(src, still, lost) {
+  if (!/^https:.*\.(webm|mp4)([?#]|$)/i.test(src)) return h('img', { class: 'mv', src: url(src), alt: '', draggable: 'false', onerror: lost });
+  const v = h('video', { class: 'mv', loop: true, playsinline: true, disablepictureinpicture: true, poster: still }); let wait = 5000; v.muted = v.autoplay = true;
+  v.addEventListener('error', () => { v.style.visibility = 'hidden'; setTimeout(() => { if (v.isConnected) v.load(); }, wait); wait = Math.min(wait * 2, 300000); }); v.addEventListener('loadeddata', () => { v.style.visibility = ''; wait = 5000; }); v.src = src; return v;
+}
 const seeded = q => () => (q = (q * 16807) % 2147483647) / 2147483647;
 const svgOf = (w, ht, inner, cls) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('viewBox', `0 0 ${w} ${ht}`); e.setAttribute('width', w); e.setAttribute('height', ht); e.setAttribute('class', cls); e.setAttribute('aria-hidden', 'true'); e.innerHTML = inner; return e; };
 function quill(x, y, rot, s, pale) {
@@ -56,17 +63,21 @@ const lum = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 
 class Card {
   constructor(el) { this.el = el; this.k = {}; this.fx = h('canvas', { class: 'cfx' }); this.air = new Weather(this.fx); }
   keep(name, key, make) { const s = this.k[name]; if (s && s.key === key) return s.v; const v = make(); this.k[name] = { key, v }; return v; }
+  // GIFs from the picker stop when nobody can see the card.
+  roll(on = this.rolls !== false) { this.rolls = on; for (const v of this.el.querySelectorAll('video.mv')) on ? v.play().catch(() => {}) : v.pause(); }
   dress() {
     const c = me(), s = this.el.style, own = c.c1 && c.c2, a = this.keep('a', c.frame, () => { const e = edgeArt(c.frame, 332, 98, false); if (e) e.classList.add('a'); return e; }), z = this.keep('z', c.frame, () => { const e = edgeArt(c.frame, 332, 84, true); if (e) e.classList.add('z'); return e; });
     this.el.classList.toggle('plain', c.frame === 'none'); this.el.classList.toggle('own', !!own); this.el.classList.toggle('bannered', !!c.banner);
     if (own) { s.setProperty('--c1', c.c1); s.setProperty('--c2', c.c2); this.el.classList.toggle('lite', (lum(c.c1) + lum(c.c2)) / 2 > .58); const dark = (lum(c.c1) + lum(c.c2)) / 2 > .58; for (const [k, v] of Object.entries(dark ? { ink: '#1d1416', ink2: 'rgba(29,20,22,.74)', line: 'rgba(29,20,22,.18)', fill: 'rgba(29,20,22,.09)', fill2: 'rgba(29,20,22,.17)' } : { ink: '#fff', ink2: 'rgba(255,255,255,.76)', line: 'rgba(255,255,255,.14)', fill: 'rgba(12,4,6,.30)', fill2: 'rgba(255,255,255,.17)' })) s.setProperty('--' + k, v); } else this.el.classList.remove('lite'); if (!own) for (const k of ['c1', 'c2', 'ink', 'ink2', 'line', 'fill', 'fill2']) s.removeProperty('--' + k);
     if (this.kind !== c.effect) { this.kind = c.effect; this.air.set(c.effect === 'none' ? '' : c.effect, 300, 560, c.effect === 'rain' ? 34 : c.effect === 'crows' ? 6 : c.effect === 'feathers' ? 13 : 22); }
-    const banner = c.banner ? h('div', { class: 'ban', style: `background-image:url("${url(c.banner)}")` }) : null;
+    const banner = this.keep('b', c.banner, () => c.banner ? h('div', { class: 'ban' }, moving(c.banner, c.bannerStill)) : null); if (banner) aim(banner.firstChild, spot(c)); queueMicrotask(() => this.roll());
     return { c, back: [banner, c.effect === 'none' ? null : this.fx], edges: [a, z] };
   }
+  // Kept while the picture is the same, so moving or zooming it never starts a GIF over.
+  face(c) { const f = this.keep('f', c.picture, () => face(c)), i = f.querySelector('.mv'); if (i) aim(i, c); return f; }
   who() {
     const c = me(), [f, wt, sz] = NAMEFONT[c.font] || NAMEFONT.grenze, n1 = c.n1 || 'var(--accent)', n2 = c.n2 || 'var(--ink)', fit = Math.min(1, 9.5 / Math.max(9.5, c.name.length));
     const look = { solid: `color:${n1}`, fade: `background:linear-gradient(90deg,${n1},${n2});-webkit-background-clip:text;color:transparent`, glow: `color:${n1};text-shadow:0 0 5px ${n1},0 0 16px ${n1}`, outline: `color:transparent;-webkit-text-stroke:1.4px ${n1}`, ink: `color:${n1};text-shadow:2px 2.5px 0 #070304` }[c.fill];
-    return h('div', { class: 'who' }, this.keep('p', c.plate, () => plateArt(c.plate)), h('button', { class: 'av', title: 'Change your picture', 'aria-label': 'Change your picture', onclick: () => run('changePicture') }, this.keep('f', [c.picture, c.px, c.py, c.zoom].join('|'), () => face(c)), this.keep('d', c.deco, () => decoArt(c.deco)), h('i', { class: 'dot', title: STATUS[c.status][0], style: `background:${STATUS[c.status][1]}` }), h('i', { class: 'pen' }, ic('camera', 22))), h('button', { class: 'grow', title: 'Edit your card', onclick: () => run('studio', 'card') }, h('div', { class: 'nm', style: `font-family:${f};font-weight:${wt};font-size:${(36 * sz * fit).toFixed(1)}px;${look}` }, c.name), h('div', { class: 'say cut' }, c.line)));
+    return h('div', { class: 'who' }, this.keep('p', c.plate, () => plateArt(c.plate)), h('button', { class: 'av', title: 'Change your picture', 'aria-label': 'Change your picture', onclick: () => run('changePicture') }, this.face(c), this.keep('d', c.deco, () => decoArt(c.deco)), h('i', { class: 'dot', title: STATUS[c.status][0], style: `background:${STATUS[c.status][1]}` }), h('i', { class: 'pen' }, ic('camera', 22))), h('button', { class: 'grow', title: 'Edit your card', onclick: () => run('studio', 'card') }, h('div', { class: 'nm', style: `font-family:${f};font-weight:${wt};font-size:${(36 * sz * fit).toFixed(1)}px;${look}` }, c.name), h('div', { class: 'say cut' }, c.line)));
   }
 }
