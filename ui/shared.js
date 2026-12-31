@@ -75,9 +75,10 @@ const url = p => p.startsWith('data:') ? p : 'file:///' + encodeURI(p.replace(/\
 const slider = (v, f, label) => h('input', { type: 'range', min: 0, max: 100, value: Math.round(v * 100), 'aria-label': label, style: `--v:${Math.round(v * 100)}%`, oninput: e => { e.target.style.setProperty('--v', e.target.value + '%'); clearTimeout(e.target.t); e.target.t = setTimeout(() => f(e.target.value / 100), 40); } });
 // App icons come from Windows itself. Until one arrives, or in the demo, the first letter stands in.
 const seenIcons = {};
-function appIcon(id, name, size, hwnd) {
+// picture: makes the element for an icon, where a plain image will not do. px: how large a picture to ask for.
+function appIcon(id, name, size, hwnd, picture = s => h('img', { src: s, alt: '', draggable: 'false' }), px) {
   const el = h('div', { class: 'app', style: `width:${size}px;height:${size}px` });
-  const show = s => { el.replaceChildren(s ? h('img', { src: s, alt: '', draggable: 'false' }) : h('span', { style: `font-size:${size * .46}px;--hue:${[...(name || '?')].reduce((a, c) => a + c.charCodeAt(0) * 37, 0) % 360}` }, (name || '?')[0].toUpperCase())); };
-  if (id in seenIcons) show(seenIcons[id]); else { show(null); run('icon', id, hwnd).then(s => { if (s) seenIcons[id] = s; show(s); }).catch(() => {}); } return el;
+  const show = s => { el.replaceChildren(s ? picture(s) : h('span', { style: `font-size:${size * .46}px;--hue:${[...(name || '?')].reduce((a, c) => a + c.charCodeAt(0) * 37, 0) % 360}` }, (name || '?')[0].toUpperCase())); };
+  if (id in seenIcons) show(seenIcons[id]); else { show(null); run('icon', id, hwnd, px).then(s => { if (s) seenIcons[id] = s; show(s); }).catch(() => {}); } return el;
 }
-const css = document.createElement('style'); css.textContent = `.app img{width:100%;height:100%;object-fit:contain}.app span{display:grid;place-items:center;width:100%;height:100%;border-radius:27%;font-family:var(--head);font-weight:700;color:#fff;background:linear-gradient(160deg,hsl(var(--hue) 52% 58%),hsl(var(--hue) 58% 38%))}`; document.head.append(css);
+const css = document.createElement('style'); css.textContent = `.app img,.app canvas{display:block;width:100%;height:100%;object-fit:contain}.app span{display:grid;place-items:center;width:100%;height:100%;border-radius:27%;font-family:var(--head);font-weight:700;color:#fff;background:linear-gradient(160deg,hsl(var(--hue) 52% 58%),hsl(var(--hue) 58% 38%))}`; document.head.append(css);
