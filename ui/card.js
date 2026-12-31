@@ -1,5 +1,5 @@
 // Your card: everything about how it looks, and the pieces it is dressed with. All of it is drawn here.
-const ME = { name: 'You', line: '', status: 'online', picture: null, banner: null, c1: null, c2: null, plate: 'none', deco: 'none', font: 'grenze', fill: 'solid', n1: null, n2: null, effect: 'none', frame: 'inked' };
+const ME = { name: 'You', line: '', status: 'online', picture: null, px: 50, py: 50, zoom: 1, banner: null, c1: null, c2: null, plate: 'none', deco: 'none', font: 'grenze', fill: 'solid', n1: null, n2: null, effect: 'none', frame: 'inked' };
 const me = () => ({ ...ME, ...st.cfg.me });
 const STATUS = { online: ['Online', '#45a366'], away: ['Away', '#e0a030'], busy: ['Do not disturb', '#d8402f'], hidden: ['Invisible', '#8a8488'] };
 const NAMEFONT = { grenze: ['Grenze', 600, 1], cinzel: ['Cinzel', 600, .84], pirata: ['Pirata', 400, 1.12], metal: ['MetalMania', 400, 1.02], bebas: ['Bebas', 400, 1.12], clean: ['Instrument', 700, .84], easy: ['Lexend', 600, .8] };
@@ -10,6 +10,9 @@ const FRAME = { inked: 'Inked eyes', simple: 'Simple eyes', feathers: 'Feathers'
 const EFFECT = { none: 'None', crows: 'Crows', feathers: 'Feathers', embers: 'Embers', rain: 'Rain', petals: 'Petals', snow: 'Snow' };
 const THEMES = { look: ['Match the look', null, null], blood: ['Smoke', '#5d5759', '#3a0309'], crimson: ['Crimson night', '#0f1030', '#d3121f'], violet: ['Nightshade', '#1a0b2e', '#7a35c9'], ember: ['Ember', '#1a0608', '#d9531e'], bone: ['Bone', '#efe7df', '#b9aca2'] };
 
+// The round picture. It can sit anywhere in its circle and be zoomed; left edge = px * (circle - zoomed width), so the two never leave a gap.
+const aim = (i, a) => { i.style.objectPosition = i.style.transformOrigin = `${a.px}% ${a.py}%`; i.style.transform = `scale(${a.zoom})`; };
+function face(c) { const f = h('div', { class: 'face' }); if (!c.picture) { f.append(block(true)); return f; } const i = h('img', { src: url(c.picture), alt: '', draggable: 'false', onerror: () => f.replaceChildren(block(true)) }); aim(i, c); f.append(i); return f; }
 const seeded = q => () => (q = (q * 16807) % 2147483647) / 2147483647;
 const svgOf = (w, ht, inner, cls) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('viewBox', `0 0 ${w} ${ht}`); e.setAttribute('width', w); e.setAttribute('height', ht); e.setAttribute('class', cls); e.setAttribute('aria-hidden', 'true'); e.innerHTML = inner; return e; };
 function quill(x, y, rot, s, pale) {
@@ -64,6 +67,6 @@ class Card {
   who() {
     const c = me(), [f, wt, sz] = NAMEFONT[c.font] || NAMEFONT.grenze, n1 = c.n1 || 'var(--accent)', n2 = c.n2 || 'var(--ink)', fit = Math.min(1, 9.5 / Math.max(9.5, c.name.length));
     const look = { solid: `color:${n1}`, fade: `background:linear-gradient(90deg,${n1},${n2});-webkit-background-clip:text;color:transparent`, glow: `color:${n1};text-shadow:0 0 5px ${n1},0 0 16px ${n1}`, outline: `color:transparent;-webkit-text-stroke:1.4px ${n1}`, ink: `color:${n1};text-shadow:2px 2.5px 0 #070304` }[c.fill];
-    return h('div', { class: 'who' }, this.keep('p', c.plate, () => plateArt(c.plate)), h('button', { class: 'av', title: 'Edit your card', 'aria-label': 'Edit your card', onclick: () => run('studio', 'card') }, h('div', { class: 'face', style: c.picture ? `background-image:url("${url(c.picture)}")` : '' }, !c.picture && block(true)), this.keep('d', c.deco, () => decoArt(c.deco)), h('i', { class: 'dot', title: STATUS[c.status][0], style: `background:${STATUS[c.status][1]}` }), h('i', { class: 'pen' }, ic('pencil', 15))), h('div', { class: 'grow' }, h('div', { class: 'nm', style: `font-family:${f};font-weight:${wt};font-size:${(36 * sz * fit).toFixed(1)}px;${look}` }, c.name), h('div', { class: 'say cut' }, c.line)));
+    return h('div', { class: 'who' }, this.keep('p', c.plate, () => plateArt(c.plate)), h('button', { class: 'av', title: 'Change your picture', 'aria-label': 'Change your picture', onclick: () => run('changePicture') }, this.keep('f', [c.picture, c.px, c.py, c.zoom].join('|'), () => face(c)), this.keep('d', c.deco, () => decoArt(c.deco)), h('i', { class: 'dot', title: STATUS[c.status][0], style: `background:${STATUS[c.status][1]}` }), h('i', { class: 'pen' }, ic('camera', 22))), h('button', { class: 'grow', title: 'Edit your card', onclick: () => run('studio', 'card') }, h('div', { class: 'nm', style: `font-family:${f};font-weight:${wt};font-size:${(36 * sz * fit).toFixed(1)}px;${look}` }, c.name), h('div', { class: 'say cut' }, c.line)));
   }
 }

@@ -1,7 +1,7 @@
 {
   "name": "vigil",
   "productName": "Vigil",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A dark front page for Windows: desktop, dock, Start, music, messages, calls and a crow.",
   "main": "main.js",
   "scripts": {

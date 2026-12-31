@@ -35,7 +35,7 @@ addEventListener('contextmenu', e => { e.preventDefault(); const items = [['pale
 addEventListener('pointerdown', e => { if (!menu.contains(e.target)) menu.hidden = true; }); addEventListener('resize', () => { if (st) { wallpaper(); place(); } });
 // The artwork leans a little with the pointer, which gives it depth for next to no work.
 addEventListener('pointermove', e => { if (!st || arranging) return; document.getElementById('art').style.transform = `translate(${(.5 - e.clientX / innerWidth) * 22}px, ${(.5 - e.clientY / innerHeight) * 14}px)`; });
-addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); const p = [...e.dataTransfer.files].map(api.path).filter(Boolean); if (p.length) run('shelfAdd', p); });
+addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); const p = [...e.dataTransfer.files].map(api.path).filter(Boolean); if (p.length) e.target.closest && e.target.closest('.profile .av') ? run('dropMe', p[0]) : run('shelfAdd', p); });
 boot(() => {
   watch(['cfg'], () => { wallpaper(); place(); }); watch(['edit'], arrange);
   watch(['cfg', 'media', 'lyrics', 'weather', 'stats', 'quiet', 'messages', 'call', 'timer', 'friends', 'discord', 'claude'], p => { for (const w of st.cfg.widgets) { const d = WIDGETS[w.type]; if (d && (d.on.some(k => k in p) || 'quiet' in p)) draw(w); } });
