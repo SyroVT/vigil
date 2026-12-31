@@ -1,7 +1,7 @@
 'use strict';
 const { app, BrowserWindow, screen, ipcMain, globalShortcut, Tray, Menu, nativeImage, clipboard, ClipboardItem, shell, dialog, safeStorage, session, desktopCapturer } = require('electron');
 const fs = require('fs'), path = require('path'), os = require('os');
-const L = require('./lib/logic'), web = require('./lib/web'), { Bridge } = require('./lib/bridge'), { Discord } = require('./lib/discord');
+const L = require('./lib/logic'), web = require('./lib/web'), { Bridge } = require('./lib/bridge'), { Discord } = require('./lib/discord'), { Twitch } = require('./lib/twitch');
 const DEMO = process.argv.includes('--demo') || process.platform !== 'win32', WIN = process.platform === 'win32';
 // All of Vigil's windows are its own pages, so they can share one process instead of taking one each.
 app.commandLine.appendSwitch('process-per-site'); app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess');
@@ -24,16 +24,16 @@ const defaults = () => ({
     { id: 'w4', type: 'clock', side: 'l', x: 388, y: 60 }, { id: 'w5', type: 'discord', side: 'l', x: 388, y: 252 }, { id: 'w6', type: 'claude', side: 'l', x: 388, y: 776 }],
   habits: [{ id: 'h1', name: 'Move' }, { id: 'h2', name: 'Study' }, { id: 'h3', name: 'Sleep by 11' }], habitLog: {},
   tasks: [], notes: '', water: { day: '', n: 0, goal: 8 }, countdown: { name: 'New year', date: `${new Date().getFullYear() + 1}-01-01` }, photos: [],
-  pins: [], blocklist: ['YouTube', 'Instagram', 'TikTok', 'Reddit', 'Netflix'], focusMins: 25, breakMins: 5, discord: { clientId: '' }, board: { items: [], paper: 'plan' },
+  pins: [], blocklist: ['YouTube', 'Instagram', 'TikTok', 'Reddit', 'Netflix'], focusMins: 25, breakMins: 5, discord: { clientId: '' }, twitch: { clientId: '', show: 'both', size: 'mid' }, board: { items: [], paper: 'plan' },
 });
 // Optional and never committed: your own starting settings, baked into a private build. See personal.example.json.
 const personal = () => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'personal.json'), 'utf8')); } catch { return {}; } };
 let S = {}, saveTimer;
-const load = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') try { fs.copyFileSync(file(), file() + '.damaged'); } catch {} } S = { ...defaults(), ...personal(), ...c }; S.sound = { ...defaults().sound, ...S.sound }; };
+const load = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') try { fs.copyFileSync(file(), file() + '.damaged'); } catch {} } S = { ...defaults(), ...personal(), ...c }; S.sound = { ...defaults().sound, ...S.sound }; S.twitch = { ...defaults().twitch, ...S.twitch }; };
 const write = () => { clearTimeout(saveTimer); saveTimer = null; fs.mkdirSync(path.dirname(file()), { recursive: true }); const t = file() + '.new'; fs.writeFileSync(t, JSON.stringify(S)); fs.renameSync(t, file()); };
 const save = () => { if (!saveTimer) saveTimer = setTimeout(write, 400); };
 
-const live = { demo: DEMO, media: null, lyrics: [], messages: [], call: null, audio: null, windows: [], dock: [], stats: null, clips: [], shelf: [], weather: null, front: {}, quiet: false, timer: null, status: {}, discord: { state: 'off' }, peek: null, desk: true, warm: false, edit: false, recording: false, micApps: [], friends: 0, claude: { open: false, tasks: [], news: [] } };
+const live = { demo: DEMO, media: null, lyrics: [], messages: [], call: null, audio: null, windows: [], dock: [], stats: null, clips: [], shelf: [], weather: null, front: {}, quiet: false, timer: null, status: {}, discord: { state: 'off' }, twitch: { state: 'off' }, tchat: [], tevents: [], peek: null, desk: true, warm: false, edit: false, recording: false, micApps: [], friends: 0, claude: { open: false, tasks: [], news: [] } };
 const wins = {};
 const all = () => Object.values(wins).filter(w => w && !w.isDestroyed());
 const push = p => { for (const w of all()) w.webContents.send('state', p); };
@@ -164,11 +164,20 @@ async function press(names) { const r = await ask('press', { app: 'WhatsApp', na
 
 const discord = new Discord();
 discord.on('status', s => set({ discord: s })); discord.on('voice', v => { voice = v; onCall(); });
-const secrets = () => path.join(app.getPath('userData'), 'discord.key');
-const keep = o => { if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows could not encrypt the Discord secret, so it was not saved.'); fs.writeFileSync(secrets(), safeStorage.encryptString(JSON.stringify(o))); };
-const kept = () => { try { return JSON.parse(safeStorage.decryptString(fs.readFileSync(secrets()))); } catch { return null; } };
+const secrets = (who = 'discord') => path.join(app.getPath('userData'), `${who}.key`);
+const keep = (o, who = 'discord') => { if (!safeStorage.isEncryptionAvailable()) throw new Error(`Windows could not encrypt the ${who === 'twitch' ? 'Twitch sign-in' : 'Discord secret'}, so it was not saved.`); fs.writeFileSync(secrets(who), safeStorage.encryptString(JSON.stringify(o))); };
+const kept = who => { try { return JSON.parse(safeStorage.decryptString(fs.readFileSync(secrets(who)))); } catch { return null; } };
+const forget = who => { try { fs.unlinkSync(secrets(who)); } catch {} };
 discord.on('refresh', refresh => { const k = kept(); if (k) try { keep({ ...k, refresh }); } catch {} });
 const discordOn = () => { const k = kept(); if (k && S.discord.clientId) discord.start({ clientId: S.discord.clientId, ...k }); };
+
+// Twitch chat, redeems, follows, subs and raids. A busy chat is sent to the screen a few times a second at most.
+const twitch = new Twitch(); let feed = null;
+const show = p => { if (!feed) setTimeout(() => { const f = feed; feed = null; set(f); }, 250); feed = { ...feed, ...p }; };
+twitch.on('status', s => set({ twitch: s })); twitch.on('chat', tchat => show({ tchat })); twitch.on('events', tevents => show({ tevents }));
+twitch.on('refresh', refresh => { if (!refresh) return forget('twitch'); try { keep({ refresh }, 'twitch'); } catch (e) { fault(e); } });
+twitch.on('visit', u => { if (/^https:\/\/www\.twitch\.tv\//.test(u)) shell.openExternal(u); });
+const twitchOn = () => { const k = kept('twitch'); if (k && S.twitch.clientId) twitch.start({ clientId: S.twitch.clientId, ...k }); };
 
 // ---- Timer, focus, clipboard, weather
 let tick;
@@ -256,7 +265,9 @@ const actions = {
   openChat: k => { const a = L.APPS.find(x => x.key === k); if (a) shell.openExternal(a.open); set({ peek: null }); },
   dismiss: id => { if (id == null) return set({ peek: null }); gone.add(id); raw = raw.filter(m => m.id !== id); hist = hist.filter(m => m.id !== id); set({ messages: hist, peek: null }); return ask('dismiss', { nid: id }); },
   discordConnect: (clientId, secret) => { if (!/^\d{15,22}$/.test(clientId)) throw new Error('The Application ID is a long number. Copy it from General Information in the Discord portal.'); if (secret) keep({ secret }); else if (!kept()) throw new Error('Add the Client Secret from the OAuth2 page.'); cfg({ discord: { clientId } }); discordOn(); },
-  discordOff: () => { discord.stop(); try { fs.unlinkSync(secrets()); } catch {} set({ discord: { state: 'off' } }); },
+  discordOff: () => { discord.stop(); forget(); set({ discord: { state: 'off' } }); },
+  twitchConnect: id => { if (!/^[a-z0-9]{20,40}$/.test(id)) throw new Error('The Client ID is about 30 small letters and numbers. Copy it from your app on the Twitch developer page.'); if (DEMO) throw new Error('This is the demo, so it does not connect to Twitch.'); if (id !== S.twitch.clientId) { forget('twitch'); cfg({ twitch: { ...S.twitch, clientId: id } }); } set({ twitch: { state: 'waiting', note: 'Connecting' } }); twitch.start({ clientId: id, ...kept('twitch') }, true); },
+  twitchOff: () => { twitch.stop(); twitch.clear(); forget('twitch'); feed = feed && {}; set({ twitch: { state: 'off' }, tchat: [], tevents: [] }); },
   timer, warm: async on => { await ask('warm', { on }); set({ warm: on }); },
   brightness: v => v == null ? ask('brightness.get') : ask('brightness.set', { v }),
   habit: (id, day) => { const g = { ...S.habitLog }, l = g[day] || []; g[day] = l.includes(id) ? l.filter(x => x !== id) : [...l, id]; cfg({ habitLog: g }); },
@@ -287,7 +298,7 @@ const actions = {
   peekTaskbar: () => { ask('taskbar', { hide: false }).catch(() => {}); clearTimeout(actions.t); actions.t = setTimeout(() => { if (S.taskbar && live.desk) ask('taskbar', { hide: true }).catch(() => {}); }, 9000); }, pickPhotos: async () => { const p = await pickImages(true); if (p.length) cfg({ photos: [...S.photos, ...p].slice(-30) }); }, pickBoard: () => pickImages(true),
   settings: u => { if (/^ms-(settings|availablenetworks):/.test(u)) shell.openExternal(u); }, link: u => { if (/^https:\/\//.test(u)) shell.openExternal(u); },
   desk: on => { live.desk = on; system(); hear(); set({ desk: on }); for (const n of ['desktop', 'dock']) on ? wins[n].showInactive() : wins[n].hide(); if (on) pin(); if (S.taskbar) ask('taskbar', { hide: on }).catch(() => {}); setTimeout(layout, 700); trayMenu(); },
-  widget: (t, on) => { if (!on) return cfg({ widgets: S.widgets.filter(w => w.type !== t) }); if (S.widgets.some(w => w.type === t)) return; const high = screen.getPrimaryDisplay().bounds.height, spot = { track: { id: 'w' + Date.now(), type: t, side: 'c', x: 0, y: high - 400 }, hum: { id: 'w' + Date.now(), type: t, side: 'c', x: 0, y: high - 540 } }[t] || defaults().widgets.find(w => w.type === t), n = S.widgets.filter(w => w.side === 'l' && w.x > 700).length; cfg({ widgets: [...S.widgets, spot || { id: 'w' + Date.now(), type: t, side: 'l', x: 736 + (n % 2) * 40, y: 72 + n * 130 }] }); },
+  widget: (t, on) => { if (!on) return cfg({ widgets: S.widgets.filter(w => w.type !== t) }); if (S.widgets.some(w => w.type === t)) return; const high = screen.getPrimaryDisplay().bounds.height, spot = { twitch: { id: 'w' + Date.now(), type: t, side: 'r', x: 48, y: 64 }, track: { id: 'w' + Date.now(), type: t, side: 'c', x: 0, y: high - 400 }, hum: { id: 'w' + Date.now(), type: t, side: 'c', x: 0, y: high - 540 } }[t] || defaults().widgets.find(w => w.type === t), n = S.widgets.filter(w => w.side === 'l' && w.x > 700).length; cfg({ widgets: [...S.widgets, spot || { id: 'w' + Date.now(), type: t, side: 'l', x: 736 + (n % 2) * 40, y: 72 + n * 130 }] }); },
   openFriends: () => { friendIds.forEach(i => gone.add(i)); friendIds.clear(); set({ friends: 0 }); shell.openExternal('discord://-/channels/@me'); },
   openClaude: () => { claudeNews = claudeNews.map(m => ({ ...m, read: true })); claude(); shell.openExternal('claude:'); },
   faults: () => faults.slice(0, 5),
@@ -315,7 +326,7 @@ const demo = DEMO ? require('./lib/demo') : null;
 
 app.on('second-instance', () => studio());
 app.on('window-all-closed', () => {});
-app.on('will-quit', () => { globalShortcut.unregisterAll(); if (saveTimer) write(); discord.stop(); if (bridge) bridge.stop(); });
+app.on('will-quit', () => { globalShortcut.unregisterAll(); if (saveTimer) write(); discord.stop(); twitch.stop(); if (bridge) bridge.stop(); });
 app.whenReady().then(() => {
   load();
   session.defaultSession.setPermissionRequestHandler((w, p, cb) => cb(p === 'media' || p === 'display-capture'));
@@ -326,7 +337,7 @@ app.whenReady().then(() => {
     bridge.on('mic', m => { set({ micApps: m }); onCall(); }); bridge.on('windows', w => { live.windows = w; redock(); claude(); });
     bridge.on('audio', a => { set({ audio: a }); onCall(); }); bridge.on('stats', s => set({ stats: s })); bridge.on('clip', onClip); bridge.on('winkey', startMenu);
     bridge.on('restarted', () => { pin(); layout(); hear(); system(); if (S.taskbar && live.desk) ask('taskbar', { hide: true }).catch(() => {}); if (live.warm) ask('warm', { on: true }).catch(() => {}); });
-    bridge.start(); discordOn();
+    bridge.start(); discordOn(); twitchOn();
   } else demo.run({ S, set, live, setVoice: v => { voice = v; onCall(); }, notify: onNotifications, media: onMedia, redock, cfg, heard });
   start(); redock(); setTimeout(() => takePins().catch(() => {}), 2500); refreshWeather(); setInterval(refreshWeather, 20 * 60000); setInterval(pointer, 50); setInterval(onCall, 5000); if (DEMO) tasks = demo.tasks; readTasks(); setInterval(readTasks, 60000);
   try { tray = new Tray(path.join(__dirname, 'assets', 'tray.png')); tray.setToolTip('Vigil'); tray.on('click', () => studio()); trayMenu(); } catch {}
