@@ -6,6 +6,7 @@ function wallpaper() {
   let v = document.getElementById('film'); const film = st.cfg.photo && /\.(mp4|webm)$/i.test(st.cfg.photo) ? url(st.cfg.photo) : null;
   if (film) { ph.style.opacity = 0; if (!v) { v = h('video', { id: 'film', loop: true, playsinline: true }); v.muted = true; ph.after(v); } if (v.src !== film) { v.src = film; v.play().catch(() => {}); } } else if (v) { v.removeAttribute('src'); v.remove(); }
   const lk = LOOKS[st.cfg.look], pic = document.getElementById('art'); pic.style.opacity = lk.art && !st.cfg.photo ? 1 : 0; pic.style.backgroundImage = lk.art && !st.cfg.photo ? `url("${artUrl(st.cfg.look)}")` : '';
+  const live = lk.live && !st.cfg.photo ? st.cfg.look : ''; if (pic.dataset.live !== live) { pic.dataset.live = live; pic.replaceChildren(...(live ? [art(...lk.live)] : [])); }
   if (lk.art) { if (k !== shown) { shown = k; air.set(lk.fx); } } else if (k !== shown) { shown = k; const w = document.getElementById('wall'), d = devicePixelRatio * (st.demo ? .5 : 1), p = paint(st.cfg.look, Math.round(innerWidth * d), Math.round(innerHeight * d)); w.width = p.width; w.height = p.height; w.getContext('2d').drawImage(p, 0, 0); air.set(LOOKS[st.cfg.look].fx); }
 }
 // The wave along one edge of the screen.

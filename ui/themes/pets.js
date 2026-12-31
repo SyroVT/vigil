@@ -1,137 +1,65 @@
-/* Cats and dogs. Everything here is drawn by hand for Vigil in SVG, so it stays sharp at any size and takes any coat.
-   A head sits on a page with its middle at 0,0 and is about 100 wide. */
+/* Cats and dogs, painted like a frame from an animated film. The paintings are in assets/art: one wallpaper each, and in assets/art/pets the pieces
+   cut from their pose sheets (build/wallpapers/cut.py) and the flipbooks that make an ear twitch or an eye blink (build/wallpapers/flip.py). */
 const PET = (() => {
-  // fur, shade, light edge, line, inside of the ear, iris top, iris bottom, nose, muzzle, markings
-  const CAT = {
-    black:  { fur: '#383253', shade: '#221d38', lite: '#7f74b3', line: '#0e0a1a', ear: '#f59ab5', i1: '#ffe58a', i2: '#f08a2c', nose: '#ff9db8', blush: '#ff7fa6', muz: '#443d63', bean: '#ff9db8', label: 'Black' },
-    white:  { fur: '#fffdff', shade: '#d9d0ea', lite: '#ffffff', line: '#54405f', ear: '#ffb3c9', i1: '#9fe4ff', i2: '#3d74dc', nose: '#ff86a6', blush: '#ff9db8', muz: '#ffffff', bean: '#ff9db8', label: 'White' },
-    ginger: { fur: '#ffb765', shade: '#e98a3c', lite: '#ffdca3', line: '#4c2413', ear: '#ffb1a6', i1: '#c8f08a', i2: '#3f9a55', nose: '#ff7d83', blush: '#ff7f63', muz: '#fff1dc', bean: '#ff8f93', mark: '#d8712b', label: 'Ginger' },
-  };
-  const DOG = {
-    biscuit: { fur: '#f7c07a', shade: '#dc9447', lite: '#ffe2b0', line: '#43230f', ear: '#b9692c', earShade: '#8f4a1c', i1: '#8a5a34', i2: '#2c150a', nose: '#2b1a1a', blush: '#ff8b6b', muz: '#fff4e2', bean: '#5a3b36', label: 'Biscuit' },
-    cocoa:   { fur: '#8f5d40', shade: '#6a3f2a', lite: '#c08a66', line: '#26120b', ear: '#5b3221', earShade: '#3f2015', i1: '#c98a3f', i2: '#4a2410', nose: '#1d1111', blush: '#ff8f7a', muz: '#e7c7a6', bean: '#2e1c1a', label: 'Cocoa' },
-    patch:   { fur: '#fffaf4', shade: '#ded3da', lite: '#ffffff', line: '#3d2b33', ear: '#5a4350', earShade: '#3f2d38', i1: '#7a5a48', i2: '#22130f', nose: '#2a1d22', blush: '#ff9d9d', muz: '#ffffff', bean: '#f0a0a8', mark: '#6b5160', label: 'Patches' },
-  };
-  let n = 0; const uid = () => 'c' + (++n) + Math.random().toString(36).slice(2, 5);
-  const HEAD = 'M0 -38C17 -39.500 33 -33 42 -19C47 -11 49.500 -3 49.500 5L55 8L49 12.500L52.500 18.500L45.500 20.500C41 31 27 39.500 0 39.500C-27 39.500 -41 31 -45.500 20.500L-52.500 18.500L-49 12.500L-55 8L-49.500 5C-49.500 -3 -47 -11 -42 -19C-33 -33 -17 -39.500 0 -38Z';
-  const DHEAD = 'M0 -40C20 -41 36 -32 42 -16C47 -3 47 10 41 21C33 35 18 41 0 41C-18 41 -33 35 -41 21C-47 10 -47 -3 -42 -16C-36 -32 -20 -41 0 -40Z';
-  // An ear, drawn for the left side with its root at 0,0. The right one is the same, mirrored.
-  const catEar = c => `<path d="M-17 13C-24 -8 -23 -32 -14 -44C-12.500 -46 -9.500 -46 -7.500 -44.500C6 -36 17 -22 21 -7Z" fill="${c.fur}" stroke="${c.line}" stroke-width="3" stroke-linejoin="round"/><path d="M-11 8C-16.500 -8 -16 -25 -10.500 -34.500C-1 -28 7 -18 11 -6Z" fill="${c.ear}"/><path d="M-11 8C-16.500 -8 -16 -25 -10.500 -34.500C-9 -20 -6 -8 2 0Z" fill="${c.line}" opacity=".22"/><path d="M-12 9C-12 0 -10 -8 -5.500 -15C-5 -10 -4 -7 -2 -4C-1 -8 1 -12 4 -15C4 -9 6 -4 10 0L4 12Z" fill="${c.lite}" opacity="${c === CAT.black ? .55 : .95}"/><path d="M-17.500 -30C-16.500 -35 -15 -39 -12.500 -41.500" stroke="${c.lite}" stroke-width="2" stroke-linecap="round" fill="none"/>`;
-  const dogEar = c => `<path d="M12 -13C-2 -20 -17 -13 -23 3C-30 21 -32 40 -23 47C-13 54 0 41 5 25C8 14 10 6 16 0Z" fill="${c.ear}" stroke="${c.line}" stroke-width="3" stroke-linejoin="round"/><path d="M-22 46C-13 53 0 41 5 25C7 17 9 9 13 3C2 9 -4 22 -9 33C-12 40 -17 45 -22 46Z" fill="${c.earShade}"/><path d="M-19 5C-23 14 -25.500 24 -25 33" stroke="#fff" stroke-opacity=".34" stroke-width="3" stroke-linecap="round" fill="none"/>`;
-  function eye(x, y, c, id, dog) {
-    const w = dog ? 10 : 12, t = dog ? 12 : 14;
-    return `<g transform="translate(${x} ${y})"><ellipse rx="${w + 1.6}" ry="${t + 1.4}" fill="${c.line}"/><ellipse cy=".6" rx="${w - .4}" ry="${t - .8}" fill="url(#${id}i)"/><g class="look"><ellipse cy="${dog ? .5 : 0}" rx="${dog ? 6.800 : 5.400}" ry="${dog ? 8.400 : 9.600}" fill="${dog ? '#150a08' : '#0d0716'}"/><ellipse cx="-3.600" cy="-5" rx="3.700" ry="4.300" fill="#fff"/><circle cx="4" cy="4.600" r="1.900" fill="#fff" opacity=".95"/><circle cx="3.600" cy="-5.500" r="1" fill="#fff" opacity=".8"/></g><path d="M${-w + 2.500} ${t * .42}Q0 ${t + 1.500} ${w - 2.500} ${t * .42}Q0 ${t * .78} ${-w + 2.500} ${t * .42}Z" fill="#fff" opacity=".34"/></g>`;
-  }
-  function head(kind, c, o = {}) {
-    const id = uid(), dog = kind === 'dog', ex = dog ? 18 : 22.500, ey = dog ? 1 : 4, H = dog ? DHEAD : HEAD;
-    const defs = `<defs><linearGradient id="${id}i" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${c.i2}"/><stop offset=".45" stop-color="${c.i2}"/><stop offset="1" stop-color="${c.i1}"/></linearGradient><radialGradient id="${id}f" cx=".42" cy=".24" r=".82"><stop stop-color="${c.fur}"/><stop offset=".62" stop-color="${c.fur}"/><stop offset="1" stop-color="${c.shade}"/></radialGradient><clipPath id="${id}h"><path d="${H}"/></clipPath></defs>`;
-    const ear = dog ? dogEar(c) : catEar(c), ears = dog
-      ? `<g transform="translate(-35 -25) scale(.92)"><g class="ear l">${ear}</g></g><g transform="translate(35 -25) scale(-.92 .92)"><g class="ear r">${ear}</g></g>`
-      : `<g transform="translate(-28 -24) scale(.88)"><g class="ear l">${ear}</g></g><g transform="translate(28 -24) scale(-.88 .88)"><g class="ear r">${ear}</g></g>`;
-    let m = '';
-    if (!dog && c.mark) m += `<path d="M-5 -40L-3 -22L0 -27L3 -22L5 -40ZM-17 -40C-15 -33 -13 -29 -10 -25C-10 -31 -9 -36 -9 -40ZM17 -40C15 -33 13 -29 10 -25C10 -31 9 -36 9 -40ZM-56 -2C-48 -1 -42 1 -37 4C-43 6 -50 6 -56 5ZM56 -2C48 -1 42 1 37 4C43 6 50 6 56 5ZM-54 12C-47 11 -42 12 -38 14C-43 17 -49 18 -54 18ZM54 12C47 11 42 12 38 14C43 17 49 18 54 18Z" fill="${c.mark}"/>`;
-    if (dog && c.mark) m += `<path d="M4 -44C20 -44 48 -34 48 -4C46 14 32 18 20 14C6 10 4 -10 9 -22C12 -30 8 -38 4 -44Z" fill="${c.mark}"/>`;
-    if (dog && !c.mark) m += `<path d="M0 -42C5 -30 5 -16 3 -4L-3 -4C-5 -16 -5 -30 0 -42Z" fill="${c.muz}" opacity=".85"/><ellipse cx="-17" cy="-19" rx="5.500" ry="3.200" fill="${c.muz}" opacity=".9" transform="rotate(-14 -17 -19)"/><ellipse cx="17" cy="-19" rx="5.500" ry="3.200" fill="${c.muz}" opacity=".9" transform="rotate(14 17 -19)"/>`;
-    m += dog ? `<path d="M0 3C10 3 13 10 20 14C29 19 27 36 14 40C6 43 -6 43 -14 40C-27 36 -29 19 -20 14C-13 10 -10 3 0 3Z" fill="${c.muz}"/>` : `<path d="M0 12C8 11 18 15 19 24C19 34 9 40 0 40C-9 40 -19 34 -19 24C-18 15 -8 11 0 12Z" fill="${c.muz}"/>`;
-    const face = `<g clip-path="url(#${id}h)">${m}<path d="M-52 26C-30 44 30 44 52 26L52 46L-52 46Z" fill="${c.shade}" opacity=".5"/><path d="M-37 -20C-29 -30 -16 -34.500 -4 -35" stroke="${c.lite}" stroke-width="3.400" stroke-linecap="round" fill="none" opacity=".9"/></g>`;
-    const nose = dog ? `<path d="M-8.500 8.500C-8.500 4 -4 3 0 3S8.500 4 8.500 8.500C8.500 13 3 16.500 0 16.500S-8.500 13 -8.500 8.500Z" fill="${c.nose}"/><ellipse cx="-2.600" cy="6.300" rx="3.200" ry="1.600" fill="#fff" opacity=".55"/>` : `<path d="M-4.600 14.200C-2.500 13 2.500 13 4.600 14.200C5.200 16 1.800 19 0 19S-5.200 16 -4.600 14.200Z" fill="${c.nose}" stroke="${c.line}" stroke-width="1.100"/>`;
-    const L = `fill="none" stroke="${c.line}" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"`, tongue = `<path d="M-6 25.500C-6.500 34 -4 39 0 39S6.500 34 6 25.500Z" fill="#ff7c93" stroke="${c.line}" stroke-width="1.800"/><path d="M0 28V34" stroke="#d9526e" stroke-width="1.600" stroke-linecap="round"/>`;
-    const mouth = dog ? `<g class="tongue">${tongue}</g><path d="M-14 20.500C-13 27 -3 28 0 21C3 28 13 27 14 20.500M0 16.500V21" ${L}/>` : `<g class="tongue">${tongue.replace(/25\.500/g, '24').replace(/39/g, '34')}</g><path d="M-9 21.500C-8.500 27 -1.500 27 0 22C1.500 27 8.500 27 9 21.500M0 19V22" ${L}/>`;
-    const wh = dog ? '' : `<path d="M-33 17L-61 12M-33 22L-62 24M33 17L61 12M33 22L62 24" stroke="${c === CAT.black ? '#cfc6ee' : c.line}" stroke-width="1.500" stroke-linecap="round" opacity="${c === CAT.black ? .8 : .55}"/>`;
-    const lid = (x, d) => `M${x - 11} ${ey + d}`;
-    return `${defs}<g class="phead ${kind}">${dog ? '' : `<g class="ears">${ears}</g>`}<path d="${H}" fill="url(#${id}f)" stroke="${c.line}" stroke-width="3" stroke-linejoin="round"/>${face}${dog ? `<g class="ears">${ears}</g>` : ''}
-      <ellipse cx="-35" cy="19" rx="7" ry="4.400" fill="${c.blush}" opacity=".5"/><ellipse cx="35" cy="19" rx="7" ry="4.400" fill="${c.blush}" opacity=".5"/>
-      <g class="open">${eye(-ex, ey, c, id, dog)}${eye(ex, ey, c, id, dog)}</g>
-      <path class="shut" d="${lid(-ex, 1)}q11 9 22 0${lid(ex, 1)}q11 9 22 0" ${L.replace('2.200', '3')}/><path class="glad" d="${lid(-ex, 5)}q11 -14 22 0${lid(ex, 5)}q11 -14 22 0" ${L.replace('2.200', '3.400')}/>
-      ${nose}${mouth}${wh}
-      <g class="phones"><path d="M-46 -4C-50 -58 50 -58 46 -4" fill="none" stroke="${c.line}" stroke-width="9"/><path d="M-46 -4C-50 -58 50 -58 46 -4" fill="none" stroke="var(--accent)" stroke-width="5"/>${[-1, 1].map(s => `<rect x="${s * 49 - 8}" y="-13" width="16" height="29" rx="8" fill="var(--accent)" stroke="${c.line}" stroke-width="2.500"/>`).join('')}</g></g>`;
-  }
-  // A mitt seen from above, hanging over an edge. Top middle at 0,0.
-  const mitt = c => `<path d="M-12 -6C-14 6 -15 14 -12 20C-9 26 9 26 12 20C15 14 14 6 12 -6" fill="${c.fur}" stroke="${c.line}" stroke-width="2.600" stroke-linecap="round"/><path d="M-11 19C-7 24 7 24 11 19C8 21 -7 21 -11 19Z" fill="${c.shade}"/><path d="M-4.300 23.500V15.500M4.300 23.500V15.500" stroke="${c.line}" stroke-width="2.200" stroke-linecap="round"/><path d="M-9.500 1C-10.500 6 -11 10 -10.500 14" stroke="${c.lite}" stroke-width="2" stroke-linecap="round" fill="none" opacity=".8"/>`;
   // A paw print, 24 wide, middle at 0,0. Cats have rounder toes and no claws; dogs show theirs.
   const print = (dog, fill, more = '') => `<g fill="${fill}" ${more}><path d="${dog ? 'M0 0C5 0 9.500 5 8.500 9C7.700 12 4 11.300 0 11.300S-7.700 12 -8.500 9C-9.500 5 -5 0 0 0Z' : 'M0 0C4.500 0 9 4.200 8.600 8C8.200 11.500 4.500 10.300 2.600 10.800C1 11.300 -1 11.300 -2.600 10.800C-4.500 10.300 -8.200 11.500 -8.600 8C-9 4.200 -4.500 0 0 0Z'}"/><ellipse cx="-9.800" cy="-1.200" rx="2.900" ry="3.900" transform="rotate(-24 -9.800 -1.200)"/><ellipse cx="-3.900" cy="-6.800" rx="3" ry="4.200" transform="rotate(-8 -3.900 -6.800)"/><ellipse cx="3.900" cy="-6.800" rx="3" ry="4.200" transform="rotate(8 3.900 -6.800)"/><ellipse cx="9.800" cy="-1.200" rx="2.900" ry="3.900" transform="rotate(24 9.800 -1.200)"/>${dog ? '<path d="M-5 -11.600L-4.600 -14.500L-3.200 -11.400ZM5 -11.600L4.600 -14.500L3.200 -11.400ZM-11.500 -5.500L-12.600 -8.200L-9.800 -6.300ZM11.500 -5.500L12.600 -8.200L9.800 -6.300Z"/>' : ''}</g>`;
-  // Tails. The root is at 0,0 and the tail rises from it, so it can swing around that point.
-  const tail = (dog, c) => dog
-    ? `<path d="M-9 4C-16 -16 -8 -40 14 -46C20 -47 22 -41 19 -37C16 -33 20 -30 17 -26C14 -22 17 -19 13 -15C8 -10 9 -4 8 4Z" fill="${c.fur}" stroke="${c.line}" stroke-width="2.800" stroke-linejoin="round"/><path d="M14 -46C20 -47 22 -41 19 -37C16 -33 20 -30 17 -26C11 -28 6 -34 5 -42C8 -44 11 -45.500 14 -46Z" fill="${c.muz}"/>`
-    : `<path d="M0 4C-16 -14 -14 -34 0 -46C10 -55 10 -66 2 -72" fill="none" stroke="${c.line}" stroke-width="18" stroke-linecap="round"/><path d="M0 4C-16 -14 -14 -34 0 -46C10 -55 10 -66 2 -72" fill="none" stroke="${c.fur}" stroke-width="12.500" stroke-linecap="round"/><path d="M-10 -14C-12 -28 -7 -38 2 -45C9 -51 11 -58 8 -65" fill="none" stroke="${c.lite}" stroke-width="2.200" stroke-linecap="round" opacity=".7"/>`;
-  const collar = (dog, c, y = 36) => `<path d="M-27 ${y}C-12 ${y + 9} 12 ${y + 9} 27 ${y}" fill="none" stroke="${c.line}" stroke-width="10" stroke-linecap="round"/><path d="M-27 ${y}C-12 ${y + 9} 12 ${y + 9} 27 ${y}" fill="none" stroke="${dog ? '#e8503f' : '#ff6f9a'}" stroke-width="5.600" stroke-linecap="round"/><g transform="translate(0 ${y + 12})">${dog ? `<path d="M0 -5C2 -9 9 -7 7 -1C5 3 1 5 0 7C-1 5 -5 3 -7 -1C-9 -7 -2 -9 0 -5Z" fill="#ffd34d" stroke="${c.line}" stroke-width="2" transform="scale(1.150)"/>` : `<circle r="7" fill="#ffd34d" stroke="${c.line}" stroke-width="2.200"/><path d="M-6 1H6M0 1V5" stroke="${c.line}" stroke-width="1.800"/><circle cx="-2.500" cy="-3" r="1.500" fill="#fff"/>`}</g>`;
-  // Sitting up, facing you. The head is at 0,0 and the paws rest at y 138.
-  function sit(kind, c, o = {}) {
-    const dog = kind === 'dog', id = uid(), S = `stroke="${c.line}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
-    return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c.fur}"/><stop offset=".5" stop-color="${c.fur}"/><stop offset="1" stop-color="${c.shade}"/></linearGradient></defs><g class="ptail" transform="translate(${o.tail || 40} 122) rotate(${dog ? 26 : 34})"><g class="wag${dog ? ' dogtail' : ''}">${tail(dog, c)}</g></g>
-      <path d="M-26 24C-38 46 -52 78 -50 112C-49 130 -40 138 -26 138H26C40 138 49 130 50 112C52 78 38 46 26 24Z" fill="url(#${id})" ${S}/>
-      <path d="M-49 104C-46 86 -30 84 -24 100C-20 112 -22 126 -26 136M49 104C46 86 30 84 24 100C20 112 22 126 26 136" fill="none" ${S} opacity=".85"/>
-      <path d="M-20 34C-26 58 -20 74 -14 82L-8 76L-4 86L0 78L4 86L8 76L14 82C20 74 26 58 20 34Z" fill="${dog ? c.muz : c === CAT.black ? c.muz : c.lite}"/>
-      ${[-1, 1].map(x => `<path d="M${x * 4} 78C${x * 3} 98 ${x * 3} 116 ${x * 3} 130C${x * 3} 140 ${x * 25} 141 ${x * 24} 131C${x * 24} 116 ${x * 22} 98 ${x * 19} 80" fill="${dog ? c.muz : c.fur}" ${S}/><path d="M${x * 10} 138V131M${x * 17} 138V131" ${S} stroke-width="2.200"/>`).join('')}
-      ${dog ? '' : c.mark ? `<path d="M-48 80L-34 84L-49 92ZM48 80L34 84L49 92ZM-42 58L-32 64L-45 68ZM42 58L32 64L45 68Z" fill="${c.mark}"/>` : ''}${collar(dog, c)}${head(kind, c)}`;
-  }
-  // Lying down with the chin up, front paws over whatever it lies on. Head at 0,0, belly on y 46, about 150 long.
-  function lie(kind, c) {
-    const dog = kind === 'dog', id = uid(), S = `stroke="${c.line}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
-    return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${c.fur}"/><stop offset=".55" stop-color="${c.fur}"/><stop offset="1" stop-color="${c.shade}"/></linearGradient></defs><g transform="translate(118 20) rotate(${dog ? 12 : 20})"><g class="wag${dog ? ' dogtail' : ''}">${tail(dog, c)}</g></g>
-      <path d="M-30 46C-34 26 -20 8 4 2C44 -8 98 -10 122 12C136 25 138 46 122 46Z" fill="url(#${id})" ${S}/><path d="M80 46C70 24 88 8 106 12C124 16 128 34 122 46" fill="none" ${S}/><path d="M50 5C62 1 78 0 90 2" stroke="${c.lite}" stroke-width="3" stroke-linecap="round" fill="none" opacity=".8"/>${dog && c.mark ? `<path d="M52 -4.500C70 -6 92 -5 104 1C104 16 86 22 70 16C58 12 52 4 52 -4.500Z" fill="${c.mark}"/>` : ''}${c === CAT.ginger ? `<path d="M56 -4L62 12L68 -5ZM76 -5L83 11L90 -4ZM98 -2L102 9L110 4Z" fill="${c.mark}"/>` : ''}
-      <path d="M84 47C82 37 108 36 110 47Z" fill="${c.fur}" ${S}/>${head(kind, c)}<g transform="translate(-19 38)">${mitt(c)}</g><g transform="translate(17 38)">${mitt(c)}</g>`;
-  }
-  // Curled up asleep, 130 wide, resting on y 40.
-  function curl(kind, c) {
-    const dog = kind === 'dog', S = `stroke="${c.line}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`, id = uid();
-    return `<defs><radialGradient id="${id}" cx=".5" cy=".2" r=".9"><stop stop-color="${c.fur}"/><stop offset=".6" stop-color="${c.fur}"/><stop offset="1" stop-color="${c.shade}"/></radialGradient></defs><g class="breath"><path d="M-62 40C-76 10 -44 -34 8 -34C54 -34 80 -2 72 24C68 36 58 40 48 40Z" fill="url(#${id})" ${S}/><path d="M-10 -27C10 -31 32 -27 46 -14" stroke="${c.lite}" stroke-width="3.400" stroke-linecap="round" fill="none"/><path d="M34 38C20 18 40 -4 62 6" fill="none" ${S}/></g><g class="asleep" transform="translate(-26 10) rotate(-8) scale(.82)">${head(kind, c)}</g>${dog ? '' : `<path d="M66 26C48 46 6 44 -14 36" fill="none" stroke="${c.line}" stroke-width="19" stroke-linecap="round"/><path d="M66 26C48 46 6 44 -14 36" fill="none" stroke="${c.fur}" stroke-width="13" stroke-linecap="round"/><path d="M50 33C34 38 10 38 -8 32" fill="none" stroke="${c.lite}" stroke-width="2.200" stroke-linecap="round" opacity=".7"/>`}`;
-  }
-  return { sit, lie, curl, tail, collar, CAT, DOG, uid, head, catEar, dogEar, mitt, print, HEAD, DHEAD, coat: (k, c) => (k === 'dog' ? DOG : CAT)[c] };
+  const at = '../assets/art/pets/', pic = (f, x, y, w, h, more = '') => `<image href="${at}${f}.webp" x="${x}" y="${y}" width="${w}" height="${h}" ${more}/>`;
+  /* Peeking over a ledge, on the frame every piece shares: 150 wide with the ledge at y 100. The strip holds 15 pictures:
+     looking, five of the left ear, five of the right ear, and four of a blink. A class on the svg plays one of them. */
+  const peek = who => `<svg class="peek" width="150" height="104" viewBox="0 0 150 104">${pic(who + '-peek', 0, 0, 2250, 104, 'preserveAspectRatio="none"')}</svg>`;
+  return { print, pic, peek };
 })();
+const CATS = { black: 'Black', white: 'White', ginger: 'Ginger' }, DOGS = { puppy: 'Biscuit', cocoa: 'Cocoa' };
 
-// ---- The one that hugs the dock. Its head and tail are behind the dock, its paws are in front.
-const hugger = (kind, coats, about) => ({
-  name: kind === 'dog' ? 'Dog' : 'Cat', about, coats: Object.fromEntries(Object.entries(coats).map(([k, c]) => [k, [c.fur, c.shade, c.lite, c.label]])), w: 128, h: 62, hides: true, fidget: ['wink', 'flick', 'low', 'tilt'],
-  svg(coat) {
-    const c = coats[coat], dog = kind === 'dog';
-    return `<svg viewBox="0 0 128 84" class="hug ${kind}" aria-hidden="true"><g class="ptail" transform="translate(103 90) scale(.82)"><g class="wag${dog ? ' dogtail' : ''}">${PET.tail(dog, c)}</g></g><g class="rise"><path d="M14 104C16 80 28 72 50 72S84 80 86 104Z" fill="${c.fur}" stroke="${c.line}" stroke-width="2.600"/><g transform="translate(50 57) scale(.86)"><g class="nod">${PET.head(kind, c)}</g></g></g>
-      <g class="zz" fill="var(--accent)" stroke="${c.line}" stroke-width="3" paint-order="stroke" font-family="Mochiy, Instrument"><text x="92" y="30" font-size="15">z</text><text x="104" y="16" font-size="11">z</text></g>
-      <g class="hearts" fill="#ff6f96" stroke="${c.line}" stroke-width="1.600">${[[12, 22, .9], [92, 16, 1.15], [54, -4, .8]].map(([x, y, z]) => `<g transform="translate(${x} ${y}) scale(${z})"><path d="M0 6C-9 0 -7 -7 -3 -6.500C-1 -6.300 0 -4.500 0 -3.500C0 -4.500 1 -6.300 3 -6.500C7 -7 9 0 0 6Z"/></g>`).join('')}</g></svg>`;
-  },
-  front: coat => `<svg viewBox="0 0 128 84" width="128" height="84" class="hug" aria-hidden="true"><g class="mitts"><g class="pat" transform="translate(9 17)"><g>${PET.mitt(coats[coat])}</g></g><g transform="translate(91 17)">${PET.mitt(coats[coat])}</g></g></svg>`,
+// ---- The one that hugs the dock. It is behind the dock, and its paws are in front.
+const hugger = (kind, coats, tail) => ({
+  name: kind === 'dog' ? 'Dog' : 'Cat', about: `Hugs your dock from behind and peeks over it. Bobs to music, sits up when someone calls, curls up late at night, and guards your focus time. Click for a ${kind === 'dog' ? 'pat' : 'purr'}.`,
+  coats: Object.fromEntries(Object.entries(coats).map(([k, n]) => [k, ['', '', '', n]])), w: 150, h: 92, hides: true, fidget: ['blink', 'flick', 'flock', 'low', 'tilt', 'swish'],
+  svg: who => `<svg viewBox="0 0 150 104" class="hug ${kind}" aria-hidden="true"><g class="ptail"><g class="wag" style="transform-origin:${tail + 12}px 100px">${PET.pic(who + '-tail', tail, 44, 60, 60)}</g></g><g class="rise"><g class="nod"><g class="phones back" ${kind === 'dog' ? 'transform="translate(0 -9)"' : ''}><path d="M39 58C36 8 114 8 111 58" fill="none" stroke="var(--k)" stroke-opacity=".5" stroke-width="7"/><path d="M39 58C36 8 114 8 111 58" fill="none" stroke="var(--accent)" stroke-width="5"/><path d="M41 44C44 18 66 19 76 19" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.600" stroke-linecap="round"/></g><g class="awake">${PET.peek(who)}</g><g class="glad">${PET.pic(who + '-glad', 0, 0, 150, 104)}</g>
+      <g class="phones">${[-1, 1].map(s => `<g transform="translate(${75 + s * 38} 60)"><rect x="-6" y="-12" width="12" height="24" rx="6" fill="var(--accent)"/><rect x="-6" y="-12" width="12" height="24" rx="6" fill="#000" opacity=".12"/><rect x="${s > 0 ? -6 : 0}" y="-12" width="6" height="24" rx="3" fill="#000" opacity=".25"/><rect x="${s > 0 ? 1.500 : -4}" y="-9" width="2" height="13" rx="1" fill="#fff" opacity=".6"/></g>`).join('')}</g></g></g>
+      <g class="nap"><g class="breath">${PET.pic(who + '-nap', 0, 0, 150, 104)}</g></g>
+      <g class="zz" fill="var(--accent)" font-family="Mochiy, Instrument"><text x="24" y="40" font-size="15">z</text><text x="13" y="25" font-size="11">z</text></g>
+      <g class="hearts">${[[20, 34, 1], [131, 28, 1.250], [112, 8, .8]].map(([x, y, z]) => `<g transform="translate(${x} ${y}) scale(${z})"><path d="M0 7C-10 0 -8 -8 -3.500 -7.500C-1 -7.200 0 -5 0 -4C0 -5 1 -7.200 3.500 -7.500C8 -8 10 0 0 7Z" fill="#ff7fa3"/><path d="M-5 -3.500C-4.500 -5.200 -3 -5.600 -2 -5" stroke="#fff" stroke-width="1.200" stroke-linecap="round" fill="none" opacity=".8"/></g>`).join('')}</g></svg>`,
+  front: who => `<svg viewBox="0 0 150 84" width="150" height="84" class="hug" aria-hidden="true"><g class="mitts">${PET.pic(who + '-paws', 0, 0, 150, 40)}</g></svg>`,
 });
 
 // ---- Pieces for the card
-const SKIN = { catblack: ['cat', PET.CAT.black, 'Black cat'], catwhite: ['cat', PET.CAT.white, 'White cat'], pup: ['dog', PET.DOG.biscuit, 'Puppy'] };
-const each = f => Object.fromEntries(Object.entries(SKIN).map(([k, [kind, c, name]]) => [k, { name, ...f(kind, c, k) }]));
-const earPair = (kind, c, xl, xr, y, s, tilt = 0) => [[xl, 1, 'l'], [xr, -1, 'r']].map(([x, m, side]) => `<g transform="translate(${x} ${y}) scale(${m * s} ${s}) rotate(${-tilt})"><g class="ear ${side}">${kind === 'dog' ? PET.dogEar(c) : PET.catEar(c)}</g></g>`).join('');
-// The card itself turns into the animal: ears on top, feet and a tail below.
-function cardEdge(w, h, { flip, band }, kind, c) {
-  const dog = kind === 'dog', id = PET.uid();
-  if (band) { const y = h > 94 ? 62 : 70, x = w / 2; // the panel starts here
-    return art(w, h, `<defs><clipPath id="${id}"><path d="M0 -60H${w}V${y}H0Z"/></clipPath></defs><g clip-path="url(#${id})"><g transform="translate(${x + 44} ${y + 6}) scale(.6)"><g class="wag${dog ? ' dogtail' : ''}">${PET.tail(dog, c)}</g></g><g transform="translate(${x} ${y - 13}) scale(.66)">${PET.head(kind, c)}</g></g><g transform="translate(${x - 28} ${y - 3}) scale(.74)">${PET.mitt(c)}</g><g transform="translate(${x + 28} ${y - 3}) scale(.74)">${PET.mitt(c)}</g>`, 'petband'); }
-  if (!flip) { const y = 33.500;
-    return art(w, h, dog ? earPair(kind, c, 50, w - 50, y + 4, 1.12, 6) : `<defs><clipPath id="${id}"><path d="M-20 -60H${w + 20}V${y}H-20Z"/></clipPath></defs><g clip-path="url(#${id})">${earPair(kind, c, 66, w - 66, y - 1, 1.38, 10)}</g>`, 'petears'); }
-  const y = h - 40 + 4, foot = x => `<g transform="translate(${x} ${y + 9}) scale(1.12)"><path d="M-23 -9C-27 10 -17 25 0 25S27 10 23 -9Z" fill="${c.fur}" stroke="${c.line}" stroke-width="2.800" stroke-linejoin="round"/><g transform="translate(0 7) scale(1.150)">${PET.print(dog, c.bean).replace(/<path d="M-5 -11.*?\/>/, '')}</g></g>`;
-  return art(w, h, `<defs><clipPath id="${id}"><path d="M-60 ${y}H${w + 60}V${h + 60}H-60Z"/></clipPath></defs><g clip-path="url(#${id})">${foot(84)}${foot(w - 84)}</g>`, 'petfeet');
+const SKIN = { catblack: ['black', 'Black cat'], catwhite: ['white', 'White cat'], pup: ['puppy', 'Puppy'] };
+const each = f => Object.fromEntries(Object.entries(SKIN).map(([k, [who, name]]) => [k, { name, ...f(who, k) }]));
+// Ears cut from the painting: [width, height, root x, root y, their colour below the root]
+const EAR = { black: [90, 106, 52, 80], white: [86, 106, 50, 80], puppy: [98, 148, 78, 24] }, CHARM = { black: [20.2, 33.2], white: [49.7, 37.5], puppy: [19.3, 31.8] };
+// An ear with its root at x, y. side -1 is the left one.
+const ear = (who, x, y, s, side, tilt = 0) => { const [w, h, rx, ry] = EAR[who]; return `<g transform="translate(${x} ${y}) scale(${-side * s} ${s}) rotate(${tilt})"><g class="ear ${who === 'puppy' ? 'flop' : ''}">${PET.pic(who + '-ear', -rx, -ry, w, h)}</g></g>`; };
+const ears = (who, xl, xr, y, s, tilt) => ear(who, xl, y, s, -1, tilt) + ear(who, xr, y, s, 1, tilt);
+let nth = 0; const uid = () => 'p' + (++nth) + Math.random().toString(36).slice(2, 5);
+// The card itself turns into the animal: ears on top and paws over the bottom edge. On the top bar and Start somebody looks over the edge.
+function cardEdge(w, h, { flip, band }, who) {
+  if (band) { const y = h > 94 ? 62 : 70, s = .66; return art(w, h, `<g transform="translate(${w / 2 - 75 * s} ${y - 100 * s}) scale(${s})">${PET.peek(who)}</g><g transform="translate(${w / 2 - 75 * s} ${y - 20 * s}) scale(${s})">${PET.pic(who + '-paws', 0, 0, 150, 40)}</g>`, 'petband'); }
+  const id = uid();
+  // the ears come up from behind the card, and the paws hold its bottom corners
+  if (!flip) return art(w, h, `<defs><clipPath id="${id}"><rect x="-40" y="-60" width="${w + 80}" height="97.500"/></clipPath></defs>${who === 'puppy' ? ears(who, 56, w - 56, 30, .74, 6) : `<g clip-path="url(#${id})">${ears(who, 62, w - 62, 41, .8, 20)}</g>`}`, 'petears');
+  const e = h - 36, s = 1.500, paw = (x, at) => `<svg x="${x - 15 * s}" y="${e - 13 * s}" width="${30 * s}" height="${34 * s}" viewBox="${at} 7 30 34">${PET.pic(who + '-paws', 0, 0, 150, 40)}</svg>`;
+  return art(w, h, `<defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset=".1" stop-color="#000"/><stop offset=".42" stop-color="#fff"/></linearGradient><mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="${e - 13 * s}" width="${w}" height="${34 * s}"><rect x="0" y="${e - 13 * s}" width="${w}" height="${34 * s}" fill="url(#${id}g)"/></mask></defs><g mask="url(#${id})">${paw(62, 36)}${paw(w - 62, 84)}</g>`, 'petfeet');
 }
-// A pair of ears round the picture, on a ring of the same fur.
-const earRing = (kind, c) => { const dog = kind === 'dog', id = PET.uid();
-  return art(130, 130, `${dog ? '' : `<mask id="${id}"><rect x="-30" y="-30" width="190" height="190" fill="#fff"/><circle cx="65" cy="65" r="43"/></mask><g mask="url(#${id})">${earPair(kind, c, 41, 89, 31, .74, 14)}</g>`}<circle cx="65" cy="65" r="43" fill="none" stroke="${c.line}" stroke-width="9.500"/><circle cx="65" cy="65" r="43" fill="none" stroke="${c.fur}" stroke-width="5"/><path d="M30 41A42.500 42.500 0 0 1 58 23.200" fill="none" stroke="${c.lite}" stroke-width="2" stroke-linecap="round"/>${dog ? earPair(kind, c, 34, 96, 33, .72, 4) : ''}<g transform="translate(65 109)">${dog ? `<path d="M-15 -2A43 43 0 0 0 15 -2" fill="none" stroke="#e8503f" stroke-width="5"/><g transform="translate(0 3)"><path d="M0 -5C2 -9 9 -7 7 -1C5 3 1 5 0 7C-1 5 -5 3 -7 -1C-9 -7 -2 -9 0 -5Z" fill="#ffd34d" stroke="${c.line}" stroke-width="1.800"/></g>` : `<g fill="#ff6f9a" stroke="${c.line}" stroke-width="1.800" stroke-linejoin="round"><path d="M-3 0C-9 -8 -17 -9 -18 -5C-19 0 -18 6 -15 8C-11 8 -6 5 -3 0ZM3 0C9 -8 17 -9 18 -5C19 0 18 6 15 8C11 8 6 5 3 0Z"/><rect x="-4.500" y="-4.500" width="9" height="9" rx="3.500" fill="#ff94b5"/></g>`}</g>`, 'petdeco'); };
-const star = (x, y, r, d = 0) => `<path class="tw" style="animation-delay:${d}s" d="M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z" fill="#fff3c4"/>`;
-const cloud = (x, y, s, f, o = 1) => `<path transform="translate(${x} ${y}) scale(${s})" d="M-60 14C-74 14 -76 -4 -60 -6C-60 -22 -38 -28 -28 -16C-20 -36 14 -36 20 -16C32 -26 52 -18 50 -4C66 -4 68 14 54 14Z" fill="${f}" opacity="${o}"/>`;
+// Ears round the picture, on a ring of the same fur, with the collar's own charm underneath.
+const earRing = who => { const [cw, ch] = CHARM[who], id = uid();
+  return art(130, 130, `<defs><mask id="${id}"><rect x="-40" y="-40" width="210" height="210" fill="#fff"/><circle cx="65" cy="65" r="39"/></mask></defs><g mask="url(#${id})">${who === 'puppy' ? '' : ears(who, 41, 89, 33, .62, 14)}</g>${PET.pic(who + '-ring', 1, 1, 128, 128)}${who === 'puppy' ? ears(who, 37, 93, 25, .5, 6) : ''}${PET.pic(who + '-charm', 65 - cw * CHS / 2, 107 - ch * CHS * .3, cw * CHS, ch * CHS)}`, 'petdeco'); };
+const CHS = .68;
 const steps = (x, y, n, a, gap, dog, fill, s = .6) => Array.from({ length: n }, (_, i) => { const r = a * Math.PI / 180, o = i % 2 ? 6 : -6; return `<g transform="translate(${(x + Math.cos(r) * gap * i - Math.sin(r) * o).toFixed(1)} ${(y + Math.sin(r) * gap * i + Math.cos(r) * o).toFixed(1)}) rotate(${a + 90}) scale(${s})">${PET.print(dog, fill)}</g>`; }).join('');
-// Behind the name: a sky or a meadow, and somebody lying in it.
-const SKY = { catblack: ['#4a3f8f', '#7a5fb0'], catwhite: ['#a9d3ff', '#ffc9de'], pup: ['#8fd8f2', '#cdeec0'] };
-const plateOf = (kind, c, k) => { const id = PET.uid(), [a, b] = SKY[k];
-  return art(300, 96, `<defs><linearGradient id="${id}" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="300" height="96" fill="url(#${id})"/>${k === 'catblack' ? star(178, 24, 5) + star(150, 52, 3.500, .8) + star(286, 14, 4, 1.300) : cloud(180, 26, .42, '#fff', .85) + cloud(282, 20, .36, '#fff', .7)}${k === 'pup' ? '<path d="M100 84C160 66 230 68 300 76V96H100Z" fill="#6cc069"/>' : cloud(226, 96, 1.35, k === 'catblack' ? '#9a83d6' : '#fff', .95)}<g transform="translate(212 53) scale(.6)">${PET.lie(kind, c)}</g>`); };
+// Behind the name: a night sky, a blanket or a meadow, and somebody asleep on it.
+const SKY = { catblack: ['#2a2350', '#5d4a8a', '#3b3164'], catwhite: ['#cfe0f5', '#ffe3d3', '#fdf3e4'], pup: ['#a9d3ea', '#ffe9b8', '#8fb65a'] };
+const plateOf = (who, k) => { const id = uid(), [a, b, g] = SKY[k];
+  return art(300, 96, `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><filter id="${id}b" x="-.2" y="-.4" width="1.400" height="1.800"><feGaussianBlur stdDeviation="5"/></filter></defs><rect width="300" height="96" fill="url(#${id})"/><ellipse cx="232" cy="102" rx="130" ry="24" fill="${g}" filter="url(#${id}b)"/><ellipse cx="234" cy="88" rx="46" ry="5" fill="#000" opacity=".22" filter="url(#${id}b)"/>${PET.pic(who + '-nap', 172, 6, 120, 83.200)}`); };
 
-// ---- Banners, 300 x 172. The bottom third fades into the card and the picture sits low on the left, so the animal goes up on the right.
-const fish = '<g fill="none" stroke="#cfd4ff" stroke-width=".8" opacity=".8"><path d="M30 62L52 50L80 54L92 63L80 72L52 74L30 62L18 52M30 62L18 74"/></g>' + [[30, 62], [52, 50], [80, 54], [92, 63], [80, 72], [52, 74], [18, 52], [18, 74]].map(([x, y], i) => star(x, y, i === 3 ? 5 : 3.600, i * .35)).join('');
-const flower = (x, y, s, p = '#fff', m = '#ffce3d') => `<g transform="translate(${x} ${y}) scale(${s})">${[0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-4.600" rx="3.100" ry="4.400" fill="${p}" transform="rotate(${a})"/>`).join('')}<circle r="2.600" fill="${m}"/></g>`;
-const grass = (x0, x1, y, col, n, h, r = seededPet(7)) => { let d = ''; for (let i = 0; i < n; i++) { const x = x0 + (x1 - x0) * (i + r()) / n, g = h * (.5 + r() * .7), b = (r() - .5) * h * .8; d += `M${(x - 1.6).toFixed(1)} ${y}Q${(x + b * .3).toFixed(1)} ${(y - g * .6).toFixed(1)} ${(x + b).toFixed(1)} ${(y - g).toFixed(1)}Q${(x + b * .4 + 1.6).toFixed(1)} ${(y - g * .5).toFixed(1)} ${(x + 1.6).toFixed(1)} ${y}Z`; } return `<path d="${d}" fill="${col}"/>`; };
-function seededPet(q) { return () => (q = (q * 16807) % 2147483647) / 2147483647; }
-const ball = (r = 9) => `<circle r="${r}" fill="#dff25a" stroke="#4c5a12" stroke-width="2"/><path d="M${-r * .9} ${-r * .3}C${-r * .2} ${-r * .3} ${r * .2} ${-r * .6} ${r * .35} ${-r * .93}M${-r * .35} ${r * .93}C${-r * .2} ${r * .3} ${r * .4} ${r * .1} ${r * .95} ${r * .25}" fill="none" stroke="#fff" stroke-width="1.700"/>`;
-const yarn = (r = 13) => `<circle r="${r}" fill="#ff7fa8" stroke="#54405f" stroke-width="2.200"/><path d="M${-r * .8} ${-r * .4}Q0 ${-r} ${r * .85} ${-r * .1}M${-r * .95} 0Q0 ${-r * .5} ${r * .8} ${r * .4}M${-r * .8} ${r * .5}Q0 0 ${r * .4} ${r * .85}M${-r * .3} ${-r * .9}Q${r * .7} 0 0 ${r * .95}" fill="none" stroke="#c94b7c" stroke-width="1.800" stroke-linecap="round"/>`;
-const bannerArt = {
-  nightcat: { name: 'Moon nap', draw() { const id = PET.uid(), c = PET.CAT.black;
-    return art(300, 172, `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1b1646"/><stop offset=".55" stop-color="#4a3a8c"/><stop offset="1" stop-color="#a06fb4"/></linearGradient><radialGradient id="${id}m"><stop offset=".5" stop-color="#ffe9a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient></defs><rect width="300" height="172" fill="url(#${id})"/>${fish}${star(128, 24, 3, 1)}${star(140, 62, 4, .5)}${star(286, 30, 4, 1.600)}${star(112, 84, 2.600, 2)}<circle cx="212" cy="62" r="74" fill="url(#${id}m)"/><circle cx="212" cy="62" r="44" fill="#ffeeb8"/><g fill="#f3d58c"><circle cx="196" cy="40" r="7"/><circle cx="232" cy="38" r="5"/><circle cx="240" cy="66" r="8"/><circle cx="188" cy="62" r="4"/></g><g class="drift">${cloud(120, 122, .9, '#7c65b8', .8)}</g>${cloud(214, 122, 1.55, '#b9a2e6')}${cloud(272, 134, 1.1, '#d3bff2')}<g transform="translate(180 76) scale(.68)">${PET.lie('cat', c)}</g>${cloud(160, 140, 1.1, '#d3bff2')}`); } },
-  yarncat: { name: 'Cloud and yarn', draw() { const id = PET.uid();
-    return art(300, 172, `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8fc4ff"/><stop offset=".6" stop-color="#ffd0e2"/><stop offset="1" stop-color="#fff0f5"/></linearGradient></defs><rect width="300" height="172" fill="url(#${id})"/><g fill="none" stroke-width="7" opacity=".6"><path d="M-10 128A110 110 0 0 1 190 128" stroke="#ff9dba"/><path d="M-3 128A103 103 0 0 1 183 128" stroke="#ffd98f"/><path d="M4 128A96 96 0 0 1 176 128" stroke="#a8e6c4"/><path d="M11 128A89 89 0 0 1 169 128" stroke="#b3b8ff"/></g><g class="drift">${cloud(66, 48, .5, '#fff', .9)}</g><g class="drift late">${cloud(254, 34, .62, '#fff', .9)}</g>${cloud(212, 126, 1.7, '#fff')}<g transform="translate(200 78) scale(.68)">${PET.lie('cat', PET.CAT.white)}</g>${cloud(150, 142, 1.1, '#fff')}${cloud(270, 142, 1.2, '#fff')}<path d="M142 108C152 122 168 98 184 112" fill="none" stroke="#c94b7c" stroke-width="1.800" stroke-linecap="round"/><g transform="translate(138 100)"><g class="roll">${yarn(12)}</g></g>`); } },
-  ballpup: { name: 'Fetch', draw() { const id = PET.uid();
-    return art(300, 172, `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5cbdf0"/><stop offset=".6" stop-color="#c9f0f4"/></linearGradient><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#93d867"/><stop offset="1" stop-color="#3f9a5b"/></linearGradient></defs><rect width="300" height="172" fill="url(#${id})"/><circle cx="52" cy="38" r="20" fill="#fff2ae"/><circle cx="52" cy="38" r="31" fill="#fff2ae" opacity=".35"/><g class="drift">${cloud(112, 36, .6, '#fff', .95)}</g><g class="drift late">${cloud(262, 28, .7, '#fff', .9)}</g><path d="M0 96C60 74 120 82 170 92S260 84 300 78V172H0Z" fill="#a9df83"/><path d="M0 116C80 92 190 98 300 104V172H0Z" fill="url(#${id}g)"/>${grass(0, 300, 114, '#7cc95f', 60, 12)}${flower(34, 116, 1)}${flower(96, 108, .8, '#ffd0dc')}${flower(280, 122, 1.1)}${flower(136, 124, .9)}<g transform="translate(206 74) scale(.68)">${PET.lie('dog', PET.DOG.biscuit)}</g>${grass(168, 300, 122, '#5bb158', 34, 13)}<g transform="translate(140 100)"><g class="bounce">${ball(9)}</g></g>`); } },
+// ---- The paintings, with the parts of them that move. 1344 x 756.
+const LIVE = {
+  blackcat: { ear: [670, 130, 230, 250, 6], ear2: [925, 10, 240, 290, 6], eyes: [790, 238, 300, 200, 4, 'eyes'] },
+  whitecat: { ear: [775, 65, 190, 240, 6], ear2: [990, 130, 200, 245, 6], eyes: [815, 240, 270, 190, 4, 'eyes'] },
+  puppy: { ear: [585, 80, 250, 280, 6], ear2: [960, 100, 230, 370, 6], eyes: [735, 172, 280, 190, 4, 'eyes'], tail: [1125, 170, 219, 310, 10] },
 };
+const alive = id => [1344, 756, flips(`../assets/art/pets/live/${id}`, LIVE[id])];
+// Banners, 300 x 172: the same painting closer up. The bottom third fades into the card and the picture sits low on the left, so the animal goes up on the right.
+const bannerOf = (id, name, x, y, w) => ({ name, draw: () => art(300, 172, `<svg width="300" height="172" viewBox="${x} ${y} ${w} ${(w * 172 / 300).toFixed(1)}" preserveAspectRatio="xMidYMid slice"><image href="../assets/art/pets/${id}-card.webp" width="1344" height="756"/>${flips(`../assets/art/pets/live/${id}`, LIVE[id])}</svg>`) });
 
 // ---- What walks across the card: a trail that steps, waits and fades.
 const PADS = { cat: [new Path2D('M0 0C4.500 0 9 4.200 8.600 8C8.200 11.500 4.500 10.300 2.600 10.800C1 11.300 -1 11.300 -2.600 10.800C-4.500 10.300 -8.200 11.500 -8.600 8C-9 4.200 -4.500 0 0 0Z'), [[-9.8, -1.2, -.42], [-3.9, -6.8, -.14], [3.9, -6.8, .14], [9.8, -1.2, .42]]] };
@@ -140,54 +68,58 @@ function walk(c, q, d, t, W, H) {
   for (let j = 0; j < n; j++) { const k = ((at - j) % len + len) % len; if (k > at % len) continue; const o = k % 2 ? 7 : -7, x = -20 + Math.cos(a) * gap * k - Math.sin(a) * o, y = H * (.75 + q.a / 12) + Math.sin(a) * gap * k + Math.cos(a) * o; c.save(); c.translate(x, y); c.rotate(a + Math.PI / 2); c.scale(.72, .72); c.globalAlpha = .34 * (1 - j / n); c.fillStyle = col; c.fill(PADS.cat[0]); for (const [u, v, r] of PADS.cat[1]) { c.beginPath(); c.ellipse(u, v, 3, 4, r, 0, 7); c.fill(); } c.restore(); }
 }
 
+// Pink petals like the ones in the white cat's painting, light on one side and curling as they fall
+function petal(c, q, d, t, W, H) {
+  q.y += 26 * q.z * d; q.x += (12 + Math.sin(t * .7 + q.a) * 22) * d; if (q.y > H + 20) { q.y = -20; q.x = Math.random() * W; } if (q.x > W + 20) q.x = -20;
+  const s = 3 + q.z * q.z * 9; c.save(); c.translate(q.x, q.y); c.rotate(t * .4 + q.a * 2); c.scale(s, s * (.35 + .65 * Math.abs(Math.cos(t * .6 + q.a)))); c.globalAlpha = .45 + q.z * .4;
+  const g = c.createLinearGradient(-1, -.6, 1, .6); g.addColorStop(0, '#ffe9ec'); g.addColorStop(1, '#f6a3b4'); c.fillStyle = g; c.beginPath(); c.moveTo(-1.200, 0); c.bezierCurveTo(-.7, -.95, .7, -.9, 1.050, -.25); c.lineTo(.86, 0); c.lineTo(1.050, .25); c.bezierCurveTo(.7, .9, -.7, .95, -1.200, 0); c.fill(); c.restore();
+}
+
 const mask = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -13 28 26">${PET.print(false, '#000')}</svg>`)}")`;
-const mark = dog => ({ on: `<g transform="translate(20 13.500) scale(1.080)">${PET.print(dog, 'var(--accent)', 'stroke="var(--k)" stroke-width="1.600" paint-order="stroke"')}</g>`, off: `<g transform="translate(20 13.500) scale(1.020)" opacity=".5">${PET.print(dog, 'none', 'stroke-width="1.700"')}</g>` });
+const mark = dog => ({ on: `<g transform="translate(20 13.500) scale(1.080)">${PET.print(dog, 'var(--accent)')}</g>`, off: `<g transform="translate(20 13.500) scale(1.020)" opacity=".5">${PET.print(dog, 'none', 'stroke-width="1.700"')}</g>` });
 const wear = (skin, banner, c1, c2, n1, pet, extra) => ({ me: { bannerArt: banner, c1, c2, plate: 'beans', deco: skin, frame: skin, font: 'mochiy', fill: 'solid', n1, effect: 'pawprints', ...extra }, pet, trim: 'paws' });
 theme({
-  id: 'pets', name: 'Cats and dogs', about: 'Picking one also dresses your card and dock, and somebody moves in behind the dock. Pick any other look to get your own card back.',
+  id: 'pets', name: 'Cats and dogs', about: 'Picking one also dresses your card and dock, and somebody moves in behind the dock. Watch the wallpaper: ears twitch and eyes blink. Pick any other look to get your own card back.',
   looks: {
-    blackcat: { name: 'Black cat', dark: 1, art: 'blackcat.jpg', fx: 'stars', tint: '#1d1740', accent: '#ff9fbd', smoke: 'rgba(150,120,255,.16)', font: 'Mochiy', mark: mark(false), band: 'catblack', wear: wear('catblack', 'nightcat', '#3a2f74', '#1b1540', '#ffc4d6', { kind: 'cat', coat: 'black', name: 'Soot' }) },
-    whitecat: { name: 'White cat', dark: 1, art: 'whitecat.jpg', fx: 'petals', tint: '#fff3f8', accent: '#e2487f', smoke: 'rgba(143,196,255,.24)', ink: 'dark', font: 'Mochiy', mark: mark(false), band: 'catwhite', wear: wear('catwhite', 'yarncat', '#fff0f6', '#d9e8ff', '#d63a74', { kind: 'cat', coat: 'white', name: 'Mochi' }) },
-    puppy: { name: 'Puppy', dark: 1, art: 'puppy.jpg', fx: 'pollen', tint: '#103a34', accent: '#dff25a', smoke: 'rgba(120,220,150,.16)', font: 'Mochiy', mark: mark(true), band: 'pup', wear: wear('pup', 'ballpup', '#1f6b55', '#0f3d37', '#eaf88a', { kind: 'dog', coat: 'biscuit', name: 'Biscuit' }) },
+    blackcat: { name: 'Black cat', dark: 1, art: 'blackcat.jpg', live: alive('blackcat'), fx: 'stars', tint: '#191634', accent: '#f79ab4', smoke: 'rgba(150,130,255,.13)', font: 'Mochiy', mark: mark(false), band: 'catblack', wear: wear('catblack', 'nightcat', '#2c2653', '#14122b', '#ffc4d6', { kind: 'cat', coat: 'black', name: 'Soot' }) },
+    whitecat: { name: 'White cat', dark: 1, art: 'whitecat.jpg', live: alive('whitecat'), fx: 'pinkpetals', tint: '#fff7f0', accent: '#d9577f', smoke: 'rgba(255,205,190,.28)', ink: 'dark', font: 'Mochiy', mark: mark(false), band: 'catwhite', wear: wear('catwhite', 'yarncat', '#fff6ee', '#e3ecfa', '#c94a74', { kind: 'cat', coat: 'white', name: 'Mochi' }) },
+    puppy: { name: 'Puppy', dark: 1, art: 'puppy.jpg', live: alive('puppy'), fx: 'pollen', tint: '#2c3a1c', accent: '#ffd36b', smoke: 'rgba(255,220,130,.13)', font: 'Mochiy', mark: mark(true), band: 'pup', wear: wear('pup', 'ballpup', '#4a5b2a', '#263318', '#ffe39a', { kind: 'dog', coat: 'puppy', name: 'Biscuit' }) },
   },
-  banner: bannerArt,
-  deco: each((kind, c) => ({ draw: () => earRing(kind, c) })),
-  frame: each((kind, c) => ({ draw: (w, h, o) => cardEdge(w, h, o, kind, c) })),
-  plate: { ...each((kind, c, k) => ({ draw: () => plateOf(kind, c, k) })), beans: { name: 'Paw prints', draw: () => art(300, 96, steps(168, 66, 6, -16, 25, false, 'var(--accent)', .95)) } },
-  effect: { pawprints: { name: 'Paw prints', icon: 'paw-print', n: 2, wide: 4, draw: walk } },
-  trim: { paws: { name: 'Paw prints', draw: (w, h) => art(w, h, `<g opacity=".17">${steps(-4, h / 2, Math.ceil(w / 27) + 1, 0, 27, false, 'var(--accent)', .82)}</g>`) } },
-  pet: {
-    cat: hugger('cat', PET.CAT, 'Hugs your dock from behind and peeks over it. Bobs to music, sits up when someone calls, naps late at night, and guards your focus time. Click for a purr.'),
-    dog: hugger('dog', PET.DOG, 'Hugs your dock from behind and peeks over it. Bobs to music, sits up when someone calls, naps late at night, and guards your focus time. Click for a pat.'),
-  },
+  banner: { nightcat: bannerOf('blackcat', 'Moonlit window', 480, 30, 864), yarncat: bannerOf('whitecat', 'Morning window', 480, 60, 864), ballpup: bannerOf('puppy', 'Sunny meadow', 400, 60, 944) },
+  deco: each(who => ({ draw: () => earRing(who) })),
+  frame: each(who => ({ draw: (w, h, o) => cardEdge(w, h, o, who) })),
+  plate: { ...each((who, k) => ({ draw: () => plateOf(who, k) })), beans: { name: 'Paw prints', draw: () => art(300, 96, steps(168, 66, 6, -16, 25, false, 'var(--accent)', .95)) } },
+  effect: { pawprints: { name: 'Paw prints', icon: 'paw-print', n: 2, wide: 4, draw: walk }, pinkpetals: { name: 'Pink petals', icon: 'flower-2', n: 9, wide: 22, draw: petal } },
+  trim: { paws: { name: 'Paw prints', draw: (w, h) => art(w, h, `<g opacity=".17">${steps(12, h / 2, Math.floor((w - 8) / 27), 0, 27, false, 'var(--accent)', .82)}</g>`) } },
+  pet: { cat: hugger('cat', CATS, 92), dog: hugger('dog', DOGS, 98) },
   font: { mochiy: ['Mochiy', 400, .74] },
   css: `@font-face { font-family: Mochiy; src: url(../assets/fonts/mochiy.woff2); }
-.phead .shut, .phead .glad, .phead .phones, .phead .tongue, .hug .zz, .hug .hearts { display: none; } .dog .tongue { display: inline; }
-.phead .open { transform-origin: 0 4px; transition: transform .09s; } .phead .look { transform: translate(calc(var(--lx, 0px) * .32), calc(var(--ly, 0px) * .3)); transition: transform .18s; }
-/* Ears, tails and the ball only move when the timer below picks one. The sky moves a few frames a second. */
-.ear { transform-origin: 4px 4px; } .ear.go { animation: ear .62s ease-in-out; } .wag { transform: rotate(-4deg); } .wag.go { animation: wag 2.4s ease-in-out; } .dog .wag.go, .dogtail.go { animation: wag .42s ease-in-out 5; } .bounce.go { animation: bounce 1.1s cubic-bezier(.3,0,.7,1) 2; } .still * { animation-play-state: paused !important; }
-.tw { transform-box: fill-box; transform-origin: center; animation: tw 4s steps(9) infinite; } .drift { animation: drift 20s steps(44) infinite alternate; } .drift.late { animation-duration: 27s; animation-direction: alternate-reverse; } .roll.go { animation: roll 2.2s ease-in-out; }
-.asleep .open { display: none; } .asleep .shut { display: inline; }
-@keyframes ear { 0%, 48%, 100% { transform: none; } 24% { transform: rotate(-17deg) scaleY(.95); } 72% { transform: rotate(-10deg); } }
-@keyframes wag { 0%, 100% { transform: rotate(-4deg); } 30% { transform: rotate(15deg); } 68% { transform: rotate(-13deg); } } @keyframes tw { 0%, 100% { transform: scale(1); } 50% { transform: scale(.45); opacity: .5; } } @keyframes drift { from { transform: translateX(-9px); } to { transform: translateX(11px); } } @keyframes roll { 0%, 100% { transform: none; } 50% { transform: rotate(64deg) translateX(3px); } } @keyframes bounce { 0%, 100% { transform: translateY(0) scale(1.08, .92); } 12% { transform: translateY(-6px); } 50% { transform: translateY(-34px); } 88% { transform: translateY(-6px); } }
+/* Nothing moves until the timer below picks it. */
+.peek { overflow: hidden; } .peek image { transform-box: fill-box; } .peek.b image, .blink .peek image { animation: pk-b .26s steps(4); } .peek.l image, .flick .peek image { animation: pk-l .5s steps(5); } .peek.r image, .flock .peek image { animation: pk-r .5s steps(5); }
+@keyframes pk-l { from { transform: translateX(-6.6667%); } to { transform: translateX(-40%); } } @keyframes pk-r { from { transform: translateX(-40%); } to { transform: translateX(-73.3333%); } } @keyframes pk-b { from { transform: translateX(-73.3333%); } to { transform: translateX(-100%); } }
+.ear.go { animation: ear .62s ease-in-out; } .ear.flop.go { animation-name: flop; } .wag.go, .swish .wag { animation: wag 1.8s ease-in-out; } .dog .wag.go, .dog.swish .wag { animation: wag .4s ease-in-out 4; } .still * { animation-play-state: paused !important; }
+@keyframes ear { 0%, 48%, 100% { transform: none; } 24% { transform: rotate(-14deg); } 72% { transform: rotate(-8deg); } } @keyframes flop { 0%, 100% { transform: none; } 35% { transform: rotate(13deg); } 70% { transform: rotate(-5deg); } } @keyframes wag { 0%, 100% { transform: none; } 30% { transform: rotate(15deg); } 68% { transform: rotate(-12deg); } }
 /* The dock */
-#pet[data-kind=cat], #pet[data-kind=dog] { filter: none; clip-path: inset(-80px -60px 0 -20px); } .hug { display: block; width: 100%; overflow: visible; } .coats .hug, #side .hug { overflow: hidden; }
-.hug .rise { transition: transform .38s cubic-bezier(.3,1.45,.5,1); } .hug .nod { transition: transform .4s cubic-bezier(.3,1.3,.5,1); transform-origin: 0 30px; } .hug .mitts { transition: transform .22s; transform-origin: 0 17px; } .hug .hearts > g { transform-box: fill-box; }
-.duck .rise, .duck .ptail { transform: translateY(96px); } .hug .ptail { transition: opacity .2s; } .duck .hug .ptail { opacity: 0; } .duck .mitts { transform: scaleY(0); }
-.low .rise { transform: translateY(17px); } .tilt .nod { transform: rotate(-9deg); } .wink .open { transform: scaleY(.07); } .flick .ear.r { animation: ear .5s 2; }
-.sleep .hug .open { display: none; } .sleep .hug .shut, .sleep .hug .zz { display: inline; } .sleep .hug .rise { transform: translateY(1px); } .sleep .hug .nod { transform: rotate(5deg); } .sleep .hug .wag { animation: none; }
-.music .hug .phones { display: inline; } .music .hug .nod { animation: bob 1.05s ease-in-out infinite; } .alert .hug .rise { transform: translateY(-16px); } .alert .hug .pat > g { animation: tap .24s 8 alternate; }
-.happy .hug .open { display: none; } .happy .hug .glad, .happy .hug .hearts, .happy .hug .tongue { display: inline; } .happy .hug .rise { transform: translateY(-13px); } .happy .hug .nod { animation: bob .5s ease-in-out 3; } .happy .hug .hearts { animation: float 1.3s ease-out both; }
-@keyframes bob { 0%, 100% { transform: rotate(-5deg); } 50% { transform: translateY(4px) rotate(6deg); } } @keyframes tap { to { transform: translateY(-7px); } } @keyframes float { 0% { transform: translateY(18px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
-/* Softer corners and lines for the whole set */
-.t-pets { --k: #0e0a1f; --drop: 0 0 0 2.5px var(--k), 0 7px 0 0 color-mix(in srgb, var(--k) 62%, transparent); } :root.l-whitecat { --k: #6a4a72; --ink: #43304e; --ink2: rgba(67,48,78,.78); --drop: 0 0 0 2.5px var(--k), 0 7px 0 0 rgba(106,74,114,.38); } .l-puppy { --k: #06211d; }
-.t-pets .w { border-radius: 20px; } .t-pets #dock { border-radius: 22px; padding-inline: 14px; box-shadow: 0 0 0 2.5px var(--k), 0 6px 0 0 color-mix(in srgb, var(--k) 62%, transparent); } .t-pets .b { border-radius: 12px; } .t-pets .profile .cfx { border-radius: 20px; } .t-pets .profile .ban { border-radius: 20px 20px 0 0; overflow: hidden; } .t-pets .profile .rows, .t-pets .cnt { border-radius: 13px; } .t-pets #isle { border-radius: 17px !important; } .t-pets #isle.open { border-radius: 22px !important; } .t-pets #box { border-radius: 24px; } .t-pets .app span { border-radius: 38%; } .t-pets .tick { border-radius: 6px; transform: none; } .t-pets .t.x:hover { border-radius: 16px; }
+#pet[data-kind=cat], #pet[data-kind=dog] { filter: drop-shadow(0 3px 7px rgba(8,5,24,.45)); clip-path: inset(-80px -60px 0 -20px); } .hug { display: block; width: 100%; overflow: visible; } #paws .mitts { filter: drop-shadow(0 2px 3px rgba(8,5,24,.5)); } .coats .hug, #side .hug { overflow: hidden; }
+.hug .glad, .hug .phones, .hug .nap, .hug .zz, .hug .hearts { display: none; } .hug .rise { transition: transform .38s cubic-bezier(.3,1.45,.5,1); } .hug .nod { transition: transform .4s cubic-bezier(.3,1.3,.5,1); transform-origin: 75px 100px; } .hug .mitts { transition: transform .22s; transform-origin: 0 17px; } .hug .hearts > g { transform-box: fill-box; }
+.duck .rise, .duck .ptail { transform: translateY(112px); } .hug .ptail { transition: opacity .2s; } .duck .hug .ptail { opacity: 0; } .duck .mitts { transform: scaleY(0); }
+.low .rise { transform: translateY(20px); } .tilt .nod { transform: translateY(5px) rotate(-7deg); }
+.sleep .hug .rise, .sleep .hug .ptail, .sleep .hug .mitts { display: none; } .sleep .hug .nap, .sleep .hug .zz { display: inline; } .sleep .hug .breath { transform-origin: 75px 101px; animation: doze 4.2s steps(26) infinite; }
+.music .hug .phones { display: inline; } .music .hug .nod { animation: bob 1.05s ease-in-out infinite; } .hug .rise { transform-origin: 75px 102px; } .alert .hug .rise { transform: scale(.985, 1.090); } .alert .hug .wag { animation: wag .4s ease-in-out 5; } .alert .mitts { animation: tap .24s 8 alternate; }
+.happy .hug .awake { display: none; } .happy .hug .glad, .happy .hug .hearts { display: inline; } .happy .hug .rise { transform: scale(1.010, 1.050); } .happy .hug .nod { animation: bob .5s ease-in-out 3; } .happy .hug .hearts { animation: float 1.3s ease-out both; } .happy .hug .wag { animation: wag .4s ease-in-out 3; }
+@keyframes bob { 0%, 100% { transform: translateY(4px) rotate(-3.500deg); } 50% { transform: translateY(5px) rotate(4deg); } } @keyframes tap { to { transform: translateY(-4px); } } @keyframes doze { 50% { transform: scale(1.008, 1.030); } } @keyframes float { 0% { transform: translateY(18px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
+/* Soft light and soft shadows for the whole set, no hard lines */
+.t-pets { --k: #100c24; --drop: 0 0 0 1px rgba(255,255,255,.11), 0 14px 34px rgba(9,6,26,.42); } :root.l-whitecat { --k: #7a5f78; --ink: #4a3a4c; --ink2: rgba(74,58,76,.80); --drop: 0 0 0 1px rgba(255,255,255,.75), 0 14px 34px rgba(120,86,96,.30); } .l-puppy { --k: #1a2410; }
+.t-pets .w { border-radius: 22px; } .t-pets #dock { border-radius: 24px; padding-inline: 14px; box-shadow: var(--drop); } .t-pets .b { border-radius: 13px; } .t-pets .profile { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent), 0 16px 38px rgba(9,6,26,.42) !important; } .t-pets .profile .cfx { border-radius: 22px; } .t-pets .profile .ban { border-radius: 22px 22px 0 0; overflow: hidden; } .t-pets .profile .rows, .t-pets .cnt { border-radius: 14px; } .t-pets #isle { border-radius: 17px !important; } .t-pets #isle.open { border-radius: 22px !important; } .t-pets #box { border-radius: 26px; } .t-pets .app span { border-radius: 38%; } .t-pets .tick { border-radius: 6px; transform: none; } .t-pets .t.x:hover { border-radius: 16px; }
 .t-pets .t .live i { width: 13px; height: 12px; border-radius: 0; background: var(--ink2); -webkit-mask: ${mask} center/contain no-repeat; mask: ${mask} center/contain no-repeat; margin-bottom: -4px; } .t-pets .t.front .live i { width: 16px; height: 14px; background: var(--accent); }
-.t-pets #ink.small { transform: scale(.72) translateY(5px); } .t-pets .clock .t { font-size: 104px; font-weight: 400; line-height: .9; } .t-pets .show, .t-pets h1, .t-pets #side .name, .t-pets .clk b, .t-pets .weather .t, .t-pets .time, .t-pets .count .n { font-weight: 400; } .t-pets .clk b { font-size: 20px; } .t-pets .weather .t { font-size: 50px; } .t-pets .time { font-size: 74px; } .t-pets h1 { font-size: 36px; } .t-pets #side .name { font-size: 26px; }
-.l-whitecat .clock { color: #4a3257; } .l-whitecat .clock .t { text-shadow: 0 0 0 #fff, 3px 4px 0 #fff; } .l-whitecat .clock .d { text-shadow: 0 0 8px #fff, 0 0 3px #fff; }`,
+.t-pets #ink.small { transform: scale(.72) translateY(5px); } .petdeco, .petears, .petfeet, .petband { filter: drop-shadow(0 2px 4px rgba(9,6,26,.38)); }
+.t-pets .clock .t { font-size: 104px; font-weight: 400; line-height: .9; text-shadow: 0 5px 22px rgba(9,6,26,.45), 0 1px 3px rgba(9,6,26,.35); } .t-pets .show, .t-pets h1, .t-pets #side .name, .t-pets .clk b, .t-pets .weather .t, .t-pets .time, .t-pets .count .n { font-weight: 400; } .t-pets .clk b { font-size: 20px; } .t-pets .weather .t { font-size: 50px; } .t-pets .time { font-size: 74px; } .t-pets h1 { font-size: 36px; } .t-pets #side .name { font-size: 26px; }
+.l-puppy .clock { color: #4a3a1e; --accent: #c97f16; } .l-puppy .clock .t { text-shadow: 0 2px 16px rgba(255,248,225,.8); } .l-puppy .clock .d { text-shadow: 0 0 8px #fff3d6, 0 0 3px #fff3d6; }
+.l-whitecat .clock { color: #5a4260; } .l-whitecat .clock .t { text-shadow: 0 2px 16px rgba(255,255,255,.9); } .l-whitecat .clock .d { text-shadow: 0 0 8px #fff, 0 0 3px #fff; }`,
 });
 // Now and then something twitches, like the blinking eyes in shared.js, so nothing runs in between.
-if (typeof api !== 'undefined') setInterval(() => {
-  if (!st || st.quiet || document.hidden || document.body.classList.contains('still')) return;
-  for (const [q, odds] of [['.ear', 1], ['.wag', .45], ['.bounce', .3], ['.roll', .25]]) { const l = document.querySelectorAll(q); if (!l.length || Math.random() > odds) continue; const e = l[Math.random() * l.length | 0]; if (e.classList.contains('go')) continue; e.classList.add('go'); e.addEventListener('animationend', () => e.classList.remove('go'), { once: true }); }
-}, 1300);
+if (typeof api !== 'undefined') { const play = (e, k) => { if (e.classList.contains(k)) return; e.classList.add(k); e.addEventListener('animationend', () => e.classList.remove(k), { once: true }); }, any = q => { const l = document.querySelectorAll(q); return l[Math.random() * l.length | 0]; };
+  setInterval(() => {
+    if (!st || st.quiet || document.hidden || document.body.classList.contains('still')) return;
+    for (const [q, odds] of [['.flip.eyes', .42], ['.flip:not(.eyes)', .5], ['.ear', .5], ['.wag', .3], ['.peek', .55]]) { const e = Math.random() < odds && any(q); if (e) play(e, q === '.peek' ? 'bblr'[Math.random() * 4 | 0] : 'go'); }
+  }, 1500); }
