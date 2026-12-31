@@ -65,6 +65,7 @@ static class Program {
     Loop("audio", () => audioWatch ? 700 : 2500, PollAudio);
     Loop("stats", () => quiet ? 6000 : 2000, PollStats);
     Loop("clipboard", () => 500, PollClip);
+    Loop("tray", () => quiet ? 3000 : 700, TrayApps.Poll);
     var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
     string line;
     while ((line = input.ReadLine()) != null) {
@@ -78,7 +79,7 @@ static class Program {
       });
       work.SetApartmentState(ApartmentState.STA); work.IsBackground = true; work.Start();
     }
-    running = false; WinKey.Want = false; WinKey.Sync(true);
+    running = false; TrayApps.Want(false); WinKey.Want = false; WinKey.Sync(true);
     try { if (taskbarHidden) Taskbar(false); } catch { }
     try { if (warm) Warm(false); } catch { }
   }
@@ -93,6 +94,8 @@ static class Program {
       case "ping": return "pong";
       case "browsers": Media.Browsers = B(m, "on"); return true;
       case "winkey": WinKey.Want = B(m, "on"); WinKey.Sync(quiet); return true;
+      case "tray": TrayApps.Want(B(m, "on")); return true;
+      case "tray.click": return TrayApps.Click(S(m, "key"), S(m, "how"));
       case "media": return Media.Command(S(m, "a"), m.ContainsKey("pos") ? N(m, "pos") : 0);
       case "pin": Pin(H(m)); return true;
       case "taskbar": Taskbar(B(m, "hide")); return true;
@@ -164,7 +167,7 @@ static class Program {
     if (q == 3) full = true;
     quiet = full; WinKey.Sync(full);
     // Explorer sometimes brings its taskbar back by itself.
-    if (taskbarHidden) { IntPtr bar = Native.FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null); if (bar != IntPtr.Zero && Native.IsWindowVisible(bar)) Taskbar(true); }
+    if (taskbarHidden) { IntPtr bar = TrayApps.Real(); if (bar != IntPtr.Zero && Native.IsWindowVisible(bar)) Taskbar(true); }
     Emit("front", D("title", title, "exe", mine ? "vigil" : Native.ProcName(pid), "hwnd", h.ToInt64().ToString(),
       "full", full, "max", max, "low", bottomGap < 90, "dock", onDock, "top", onTop, "shell", shell, "mine", mine));
   }
@@ -234,7 +237,7 @@ static class Program {
   }
 
   static readonly Dictionary<string, string> names = new Dictionary<string, string>();
-  static string FileName(string exe) {
+  public static string FileName(string exe) {
     if (exe == null) return null; string n;
     lock (names) { if (names.TryGetValue(exe, out n)) return n; try { n = FileVersionInfo.GetVersionInfo(exe).FileDescription; } catch { n = null; } names[exe] = n = string.IsNullOrWhiteSpace(n) ? null : n.Trim(); return n; }
   }
@@ -289,6 +292,7 @@ static class Program {
     foreach (string cls in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" }) {
       IntPtr h = IntPtr.Zero;
       while ((h = Native.FindWindowEx(IntPtr.Zero, h, cls, null)) != IntPtr.Zero) {
+        if (TrayApps.Mine(h)) continue;
         var d = new Native.APPBARDATA(); d.cbSize = (uint)Marshal.SizeOf(typeof(Native.APPBARDATA)); d.hWnd = h; d.lParam = new IntPtr(hide ? 1 : 2);
         if (cls == "Shell_TrayWnd") Native.SHAppBarMessage(10, ref d);   // auto-hide frees the space it reserved
         Native.ShowWindow(h, hide ? 0 : 5);
@@ -399,6 +403,109 @@ static class WinKey {
     }
     return Native.CallNextHookEx(IntPtr.Zero, n, w, l);
   }
+}
+
+// ---- The apps behind the taskbar's little arrow. Windows has no way to ask for them: an app hands its icon to whichever window is called Shell_TrayWnd.
+// So Vigil keeps an unseen window of that name in front of the real one, notes what arrives and passes everything on untouched.
+// The taskbar misses nothing, and if Vigil stops the window goes with it and apps talk to the taskbar directly again.
+static class TrayApps {
+  class Item { public string Key, Tip, Png, Guid; public IntPtr Hwnd; public uint Uid, Msg, Ver, Pid; public bool Hidden; public string Exe; }
+  static readonly List<Item> items = new List<Item>(); static readonly object gate = new object();
+  static volatile IntPtr win; static Thread th; static bool want; static int serial; static Native.WndProc keep; static uint created;
+  // Volume, network, battery, notifications and Meet Now belong to Windows itself, and Vigil has its own.
+  static readonly string[] own = { "7820ae73", "7820ae74", "7820ae75", "7820ae76", "7820ae83" };
+
+  public static bool Mine(IntPtr h) { return h != IntPtr.Zero && h == win; }
+  public static IntPtr Real() { IntPtr h = IntPtr.Zero; while ((h = Native.FindWindowEx(IntPtr.Zero, h, "Shell_TrayWnd", null)) != IntPtr.Zero) if (h != win) return h; return h; }
+
+  public static void Want(bool on) {
+    lock (gate) {
+      if (on == want) return; want = on;
+      if (on) { th = new Thread(Run); th.IsBackground = true; th.Start(); }
+      else { if (win != IntPtr.Zero) Native.PostMessage(win, 0x10, IntPtr.Zero, IntPtr.Zero); items.Clear(); }
+    }
+  }
+  static void Run() {
+    IntPtr inst = Native.GetModuleHandle(null);
+    if (keep == null) {
+      keep = Proc; created = Native.RegisterWindowMessage("TaskbarCreated");
+      var c = new Native.WNDCLASS { lpfnWndProc = keep, hInstance = inst, lpszClassName = "Shell_TrayWnd" }; Native.RegisterClass(ref c);
+    }
+    IntPtr h = Native.CreateWindowEx(0x08000088, "Shell_TrayWnd", "", 0x80000000, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, inst, IntPtr.Zero);
+    if (h == IntPtr.Zero) { lock (gate) want = false; return; }
+    // Apps with fewer rights than Vigil may talk to the taskbar, so they must be able to talk to this too.
+    try { Native.ChangeWindowMessageFilterEx(h, 0x4A, 1, IntPtr.Zero); } catch { }
+    bool stay; lock (gate) { win = h; stay = want; } if (!stay) Native.PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero);
+    else { Front(); Native.SendNotifyMessage(new IntPtr(0xFFFF), created, IntPtr.Zero, IntPtr.Zero); }   // asks every app to hand its icon over again
+    Native.MSG m; while (Native.GetMessage(out m, IntPtr.Zero, 0, 0) > 0) Native.DispatchMessage(ref m);
+  }
+  static void Front() { if (win != IntPtr.Zero && Native.FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null) != win) Native.SetWindowPos(win, new IntPtr(-1), 0, 0, 0, 0, 0x13); }
+
+  static IntPtr Proc(IntPtr h, uint m, IntPtr w, IntPtr l) {
+    if (m == 0x10) { Native.DestroyWindow(h); return IntPtr.Zero; }
+    if (m == 2) { lock (gate) if (win == h) win = IntPtr.Zero; Native.PostQuitMessage(0); return IntPtr.Zero; }
+    if (m == 0x4A) {
+      IntPtr res = IntPtr.Zero, real = Real(); if (real != IntPtr.Zero) Native.SendMessageTimeout(real, m, w, l, 2, 3000, out res);
+      try { if (Note(l)) return new IntPtr(1); } catch { }
+      return res;
+    }
+    // Other programs steer the taskbar with these. Announcements to every window (0xC000 up) reach it by themselves.
+    if (m == 0x111 || (m >= 0x400 && m < 0xC000)) { IntPtr res = IntPtr.Zero, real = Real(); if (real != IntPtr.Zero) Native.SendMessageTimeout(real, m, w, l, 2, 3000, out res); return res; }
+    return Native.DefWindowProc(h, m, w, l);
+  }
+  // The message is laid out the same for 32 and 64 bit apps. True when an app offers an icon the taskbar already had, so that it does not think it failed.
+  static bool Note(IntPtr l) {
+    var c = (Native.COPYDATA)Marshal.PtrToStructure(l, typeof(Native.COPYDATA));
+    if (c.dwData != new IntPtr(1) || c.cbData < 292 || c.lpData == IntPtr.Zero) return false;
+    var b = new byte[c.cbData]; Marshal.Copy(c.lpData, b, 0, b.Length);
+    if (BitConverter.ToUInt32(b, 0) != 0x34753423) return false;
+    uint act = BitConverter.ToUInt32(b, 4), uid = BitConverter.ToUInt32(b, 16), flags = BitConverter.ToUInt32(b, 20); IntPtr hw = new IntPtr(BitConverter.ToInt32(b, 12));
+    string guid = null; if ((flags & 0x20) != 0 && b.Length >= 960) { var g = new byte[16]; Array.Copy(b, 944, g, 0, 16); guid = new Guid(g).ToString(); }
+    string png = null; if (act < 2 && (flags & 2) != 0) png = Picture(new IntPtr(BitConverter.ToInt32(b, 28)));
+    lock (gate) {
+      if (!want) return false;
+      Item it = items.FirstOrDefault(x => guid != null ? x.Guid == guid : x.Guid == null && x.Hwnd == hw && x.Uid == uid);
+      if (act == 2) { if (it != null) items.Remove(it); return false; }
+      if (act == 4) { if (it != null && b.Length >= 812) it.Ver = BitConverter.ToUInt32(b, 808); return false; }
+      if (act > 1) return false;
+      if (it == null) items.Add(it = new Item { Key = "t" + (++serial), Guid = guid });
+      if (it.Hwnd != hw) { it.Hwnd = hw; uint pid; Native.GetWindowThreadProcessId(hw, out pid); it.Pid = pid; it.Exe = Native.ProcPath(pid); }
+      it.Uid = uid;
+      if ((flags & 1) != 0) it.Msg = BitConverter.ToUInt32(b, 24);
+      if ((flags & 2) != 0) it.Png = png;
+      if ((flags & 4) != 0) { string t = Encoding.Unicode.GetString(b, 32, 256); int z = t.IndexOf('\0'); it.Tip = (z < 0 ? t : t.Substring(0, z)).Trim(); }
+      if ((flags & 8) != 0 && (BitConverter.ToUInt32(b, 292) & 1) != 0) it.Hidden = (BitConverter.ToUInt32(b, 288) & 1) != 0;
+      return act == 0;
+    }
+  }
+  static string Picture(IntPtr icon) {
+    if (icon == IntPtr.Zero) return null;
+    try { using (var i = Icon.FromHandle(icon)) using (var p = i.ToBitmap()) using (var s = new MemoryStream()) { p.Save(s, ImageFormat.Png); return "data:image/png;base64," + Convert.ToBase64String(s.ToArray()); } } catch { return null; }
+  }
+  public static void Poll() {
+    var list = new List<object>();
+    lock (gate) {
+      if (!want) { Program.Out("tray", list); return; }
+      items.RemoveAll(x => !Native.IsWindow(x.Hwnd));   // the app closed or crashed without taking its icon away
+      foreach (Item x in items) if (!x.Hidden && x.Png != null && x.Pid != Program.Owner && (x.Guid == null || !own.Any(x.Guid.StartsWith))) list.Add(Program.D("key", x.Key, "tip", x.Tip, "name", Program.FileName(x.Exe), "icon", x.Png));
+    }
+    Front(); Program.Out("tray", list);
+  }
+  // Tells the app what the taskbar would have told it, so its own window or menu opens.
+  public static object Click(string key, string how) {
+    Item it; lock (gate) it = items.FirstOrDefault(x => x.Key == key);
+    if (it == null || it.Msg == 0) return false;
+    // Windows only lets the program with the latest input hand over the front, so press an unused key first. Without this an app's menu would not close again.
+    Native.keybd_event(0xE8, 0, 0, IntPtr.Zero); Native.keybd_event(0xE8, 0, 2, IntPtr.Zero); Native.AllowSetForegroundWindow((int)it.Pid);
+    Native.POINT p; Native.GetCursorPos(out p); bool ok = true;
+    uint[] say = how == "right" ? new uint[] { 0x204, 0x205, 0x7B } : how == "double" ? new uint[] { 0x203, 0x202 } : new uint[] { 0x201, 0x202, 0x400 };
+    foreach (uint e in say) {
+      if ((e == 0x7B || e == 0x400) && it.Ver < 3) continue;
+      ok &= it.Ver >= 4 ? Native.PostMessage(it.Hwnd, it.Msg, Pack(p.X, p.Y), Pack((int)e, (int)it.Uid)) : Native.PostMessage(it.Hwnd, it.Msg, new IntPtr((int)it.Uid), new IntPtr(e));
+    }
+    return ok;
+  }
+  static IntPtr Pack(int lo, int hi) { return new IntPtr(unchecked((int)(((uint)hi << 16) | ((uint)lo & 0xFFFF)))); }
 }
 
 static class Media {
@@ -715,6 +822,21 @@ static class Native {
   [DllImport("user32")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32")] public static extern void SwitchToThisWindow(IntPtr h, bool alt);
   [DllImport("user32")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  public delegate IntPtr WndProc(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct WNDCLASS { public uint style; public WndProc lpfnWndProc; public int cbClsExtra, cbWndExtra; public IntPtr hInstance, hIcon, hCursor, hbrBackground; public string lpszMenuName, lpszClassName; }
+  [StructLayout(LayoutKind.Sequential)] public struct COPYDATA { public IntPtr dwData; public int cbData; public IntPtr lpData; }
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+  [DllImport("user32", CharSet = CharSet.Unicode, EntryPoint = "RegisterClassW")] public static extern ushort RegisterClass(ref WNDCLASS c);
+  [DllImport("user32", CharSet = CharSet.Unicode, EntryPoint = "CreateWindowExW")] public static extern IntPtr CreateWindowEx(uint ex, string c, string t, uint style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr inst, IntPtr p);
+  [DllImport("user32", EntryPoint = "DefWindowProcW")] public static extern IntPtr DefWindowProc(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32")] public static extern bool DestroyWindow(IntPtr h);
+  [DllImport("user32")] public static extern void PostQuitMessage(int c);
+  [DllImport("user32", EntryPoint = "DispatchMessageW")] public static extern IntPtr DispatchMessage(ref MSG m);
+  [DllImport("user32", CharSet = CharSet.Unicode, EntryPoint = "RegisterWindowMessageW")] public static extern uint RegisterWindowMessage(string s);
+  [DllImport("user32", EntryPoint = "SendNotifyMessageW")] public static extern bool SendNotifyMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32")] public static extern bool ChangeWindowMessageFilterEx(IntPtr h, uint m, uint a, IntPtr s);
+  [DllImport("user32")] public static extern bool IsWindow(IntPtr h);
+  [DllImport("user32")] public static extern bool GetCursorPos(out POINT p);
   [DllImport("user32")] public static extern IntPtr GetDC(IntPtr h);
   [DllImport("user32")] public static extern int ReleaseDC(IntPtr h, IntPtr d);
   [DllImport("user32")] public static extern uint GetClipboardSequenceNumber();

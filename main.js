@@ -17,7 +17,7 @@ process.on('uncaughtException', fault); process.on('unhandledRejection', fault);
 const file = () => path.join(app.getPath('userData'), 'vigil.json');
 const defaults = () => ({
   welcomed: true, look: 'omen', photo: null, fx: true, glass: 'smoked', eyes: 'inked', font: 'standard', units: 24,
-  taskbar: true, pinned: false, me: { name: os.userInfo().username || 'You', line: 'Watching everything', picture: null }, islandTuck: true, dockShow: 'near', guides: true, sound: { style: 'wave', at: 'bottom', size: 'mid', color: null, pill: true }, login: true, winkey: true, browserMusic: false, peeks: true, quietApps: [],
+  taskbar: true, pinned: false, me: { name: os.userInfo().username || 'You', line: 'Watching everything', picture: null }, islandTuck: true, dockShow: 'near', guides: true, sound: { style: 'wave', at: 'bottom', size: 'mid', color: null, pill: true }, login: true, winkey: true, trayApps: true, browserMusic: false, peeks: true, quietApps: [],
   pet: { on: true, name: 'Soot', coat: 'ink' }, city: { name: 'Johannesburg', lat: -26.2, lon: 28.04 },
   widgets: [
     { id: 'w1', type: 'profile', side: 'l', x: 48, y: 64 }, { id: 'w2', type: 'habits', side: 'l', x: 48, y: 606 }, { id: 'w3', type: 'weather', side: 'l', x: 48, y: 776 },
@@ -33,7 +33,7 @@ const load = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(file(), 'u
 const write = () => { clearTimeout(saveTimer); saveTimer = null; fs.mkdirSync(path.dirname(file()), { recursive: true }); const t = file() + '.new'; fs.writeFileSync(t, JSON.stringify(S)); fs.renameSync(t, file()); };
 const save = () => { if (!saveTimer) saveTimer = setTimeout(write, 400); };
 
-const live = { demo: DEMO, media: null, lyrics: [], messages: [], call: null, audio: null, windows: [], dock: [], stats: null, clips: [], shelf: [], weather: null, front: {}, quiet: false, timer: null, status: {}, discord: { state: 'off' }, peek: null, desk: true, warm: false, edit: false, recording: false, micApps: [], friends: 0, claude: { open: false, tasks: [], news: [] } };
+const live = { demo: DEMO, media: null, lyrics: [], messages: [], call: null, audio: null, windows: [], dock: [], tray: [], stats: null, clips: [], shelf: [], weather: null, front: {}, quiet: false, timer: null, status: {}, discord: { state: 'off' }, peek: null, desk: true, warm: false, edit: false, recording: false, micApps: [], friends: 0, claude: { open: false, tasks: [], news: [] } };
 const wins = {};
 const all = () => Object.values(wins).filter(w => w && !w.isDestroyed());
 const push = p => { for (const w of all()) w.webContents.send('state', p); };
@@ -85,7 +85,7 @@ function startMenu() {
   w.webContents.send('state', { opened: Date.now() }); w.show(); w.focus(); if (WIN) ask('window.show', { hwnd: hwnd(w) }).catch(() => {});
 }
 const system = () => {
-  ask('winkey', { on: S.winkey && live.desk }).catch(() => {}); ask('browsers', { on: S.browserMusic }).catch(() => {});
+  ask('winkey', { on: S.winkey && live.desk }).catch(() => {}); ask('browsers', { on: S.browserMusic }).catch(() => {}); ask('tray', { on: S.trayApps }).catch(() => {});
   if (WIN && app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!S.login });
 };
 function studio(page = 'looks') {
@@ -244,7 +244,7 @@ const launch = id => /^[a-z]:\\|^\\\\/i.test(id) ? shell.openPath(id) : require(
 const pickImages = async (many, video) => { const r = await dialog.showOpenDialog(wins.studio && !wins.studio.isDestroyed() ? wins.studio : null, { properties: ['openFile', ...(many ? ['multiSelections'] : [])], filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', ...(video ? ['mp4', 'webm'] : [])] }] }); return r.canceled ? [] : r.filePaths; };
 const actions = {
   zone: (n, z) => { if (zones[n]) zones[n] = z; },
-  cfg: p => { const ok = Object.keys(defaults()); cfg(Object.fromEntries(Object.entries(p).filter(([k]) => ok.includes(k)))); if ('pins' in p) redock(); if ('sound' in p || 'widgets' in p) hear(); if ('city' in p) refreshWeather(); if ('photo' in p) fitWall(); if ('taskbar' in p) { setTimeout(layout, 700); ask('taskbar', { hide: !!p.taskbar }).then(layout).catch(() => {}); trayMenu(); } if (['login', 'winkey', 'browserMusic'].some(k => k in p)) system(); },
+  cfg: p => { const ok = Object.keys(defaults()); cfg(Object.fromEntries(Object.entries(p).filter(([k]) => ok.includes(k)))); if ('pins' in p) redock(); if ('sound' in p || 'widgets' in p) hear(); if ('city' in p) refreshWeather(); if ('photo' in p) fitWall(); if ('taskbar' in p) { setTimeout(layout, 700); ask('taskbar', { hide: !!p.taskbar }).then(layout).catch(() => {}); trayMenu(); } if (['login', 'winkey', 'browserMusic', 'trayApps'].some(k => k in p)) system(); },
   studio, edit: on => { set({ edit: on }); }, tab: t => { set({ tab: { name: t, key: Date.now() } }); wins.island.focus(); },
   media: (a, pos) => { if (DEMO) { if (a === 'toggle') set({ media: { ...live.media, playing: !live.media.playing, pos: live.media.pos, at: Date.now() } }); return; } return ask('media', { a, pos }); },
   volume: v => ask('volume', { v }), mute: on => ask('mute', { on }), appVolume: (a, v) => ask('app.volume', { app: a, v }), watchAudio: on => ask('audio.watch', { on }),
@@ -273,6 +273,8 @@ const actions = {
     if (at >= 0 && w.length === 1) return ask('window.min', { hwnd: w[0].hwnd });
     return ask('window.show', { hwnd: w[(at + 1) % w.length].hwnd });
   },
+  // An app running as administrator will not take a click from Vigil, so offer the real taskbar instead.
+  trayClick: async (key, how) => { if (!DEMO && !await ask('tray.click', { key, how })) actions.peekTaskbar(); },
   appClose: id => Promise.all((live.dock.find(x => x.id === id) || { wins: [] }).wins.map(w => ask('window.close', { hwnd: w.hwnd }))),
   pinApp: a => { cfg({ pins: S.pins.some(p => p.id === a.id) ? S.pins.filter(p => p.id !== a.id) : [...S.pins, { id: a.id, exe: a.exe || null, name: a.name }] }); redock(); },
   launch: id => { launch(id); }, apps: async () => appList || (appList = DEMO ? demo.apps : await ask('apps')), files: q => DEMO ? demo.files.filter(f => f.name.toLowerCase().includes(q.toLowerCase())) : ask('files', { q }),
@@ -324,7 +326,7 @@ app.whenReady().then(() => {
     bridge.on('status', s => set({ status: { ...live.status, [s.feature]: s } }));
     bridge.on('front', onFront); bridge.on('sound', heard); bridge.on('media', onMedia); bridge.on('notifications', onNotifications);
     bridge.on('mic', m => { set({ micApps: m }); onCall(); }); bridge.on('windows', w => { live.windows = w; redock(); claude(); });
-    bridge.on('audio', a => { set({ audio: a }); onCall(); }); bridge.on('stats', s => set({ stats: s })); bridge.on('clip', onClip); bridge.on('winkey', startMenu);
+    bridge.on('audio', a => { set({ audio: a }); onCall(); }); bridge.on('stats', s => set({ stats: s })); bridge.on('clip', onClip); bridge.on('winkey', startMenu); bridge.on('tray', t => set({ tray: t }));
     bridge.on('restarted', () => { pin(); layout(); hear(); system(); if (S.taskbar && live.desk) ask('taskbar', { hide: true }).catch(() => {}); if (live.warm) ask('warm', { on: true }).catch(() => {}); });
     bridge.start(); discordOn();
   } else demo.run({ S, set, live, setVoice: v => { voice = v; onCall(); }, notify: onNotifications, media: onMedia, redock, cfg, heard });
