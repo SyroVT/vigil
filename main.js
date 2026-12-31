@@ -1,11 +1,15 @@
 'use strict';
-const { app, BrowserWindow, screen, ipcMain, globalShortcut, Tray, Menu, nativeImage, clipboard, shell, dialog, safeStorage, session, desktopCapturer } = require('electron');
+const { app, BrowserWindow, screen, ipcMain, globalShortcut, Tray, Menu, nativeImage, clipboard, ClipboardItem, shell, dialog, safeStorage, session, desktopCapturer } = require('electron');
 const fs = require('fs'), path = require('path'), os = require('os');
 const L = require('./lib/logic'), web = require('./lib/web'), { Bridge } = require('./lib/bridge'), { Discord } = require('./lib/discord');
 const DEMO = process.argv.includes('--demo') || process.platform !== 'win32', WIN = process.platform === 'win32';
 if (process.env.VIGIL_DATA) app.setPath('userData', process.env.VIGIL_DATA);
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('za.vigil.app');
+// One fault should never take the desktop down or put an error box on it. It goes in a small log instead, shown under Connections.
+const faults = [];
+const fault = e => { const line = `${new Date().toISOString()} ${(e && e.stack) || e}`; faults.unshift(line); faults.length = Math.min(faults.length, 20); try { fs.writeFileSync(path.join(app.getPath('userData'), 'faults.log'), faults.join('\n\n')); } catch {} };
+process.on('uncaughtException', fault); process.on('unhandledRejection', fault);
 
 // ---- What Vigil remembers. One JSON file, written safely.
 const file = () => path.join(app.getPath('userData'), 'vigil.json');
@@ -183,9 +187,10 @@ function onFront(f) {
     if (hit && Date.now() - nudged > 1500) { nudged = Date.now(); ask('window.min', { hwnd: f.hwnd }).catch(() => {}); peek({ kind: 'note', icon: 'eye-off', title: `${hit} can wait`, text: `${S.pet.name} put it away until your break.` }, 5000); }
   }
 }
-function onClip(c) {
+async function onClip(c) {
   if (c.secret) return;
-  const img = clipboard.readImage(), text = clipboard.readText(); let it = null;
+  const text = await clipboard.readText().catch(() => '') || ''; let it = null, img = nativeImage.createEmpty();
+  if (!text.trim()) for (const i of await clipboard.read().catch(() => [])) { const t = i.types.find(x => x.startsWith('image/')); if (t) { img = nativeImage.createFromBuffer(Buffer.from(await (await i.getType(t)).arrayBuffer())); break; } }
   if (text.trim()) it = { kind: 'text', text: text.slice(0, 20000) }; else if (!img.isEmpty()) it = { kind: 'image', src: img.resize({ height: 160 }).toDataURL(), full: img.toDataURL() };
   if (!it) return;
   set({ clips: [{ id: c.seq, ...it }, ...live.clips.filter(x => x.kind !== it.kind || (x.text || x.full) !== (it.text || it.full))].slice(0, 24) });
@@ -228,7 +233,7 @@ const actions = {
   habit: (id, day) => { const g = { ...S.habitLog }, l = g[day] || []; g[day] = l.includes(id) ? l.filter(x => x !== id) : [...l, id]; cfg({ habitLog: g }); },
   water: d => { const k = L.dayKey(), n = S.water.day === k ? S.water.n : 0; cfg({ water: { ...S.water, day: k, n: Math.max(0, Math.min(S.water.goal, n + d)) } }); },
   task: (a, v) => cfg({ tasks: a === 'add' ? [...S.tasks, { id: Date.now().toString(36), text: String(v).slice(0, 300), done: false }] : a === 'toggle' ? S.tasks.map(t => t.id === v ? { ...t, done: !t.done } : t) : a === 'clear' ? S.tasks.filter(t => !t.done) : S.tasks.filter(t => t.id !== v) }),
-  copy: id => { const c = live.clips.find(x => x.id === id); if (!c) return; c.kind === 'text' ? clipboard.writeText(c.text) : clipboard.writeImage(nativeImage.createFromDataURL(c.full)); },
+  copy: async id => { const c = live.clips.find(x => x.id === id); if (!c) return; if (c.kind === 'text') return clipboard.writeText(c.text); await clipboard.write([new ClipboardItem({ 'image/png': new Blob([nativeImage.createFromDataURL(c.full).toPNG()], { type: 'image/png' }) })]); },
   clearClips: () => set({ clips: [] }),
   shelfAdd: async ps => { const add = []; for (const p of ps) { if (live.shelf.some(s => s.path === p) || !fs.existsSync(p)) continue; const t = await nativeImage.createThumbnailFromPath(p, { width: 160, height: 160 }).catch(() => null) || await app.getFileIcon(p, { size: 'normal' }).catch(() => null); add.push({ path: p, name: path.basename(p), src: t && !t.isEmpty() ? t.toDataURL() : null }); } set({ shelf: [...live.shelf, ...add] }); },
   shelfDrop: p => set({ shelf: p ? live.shelf.filter(s => s.path !== p) : [] }), openPath: p => shell.openPath(p), reveal: p => shell.showItemInFolder(p),
@@ -250,6 +255,7 @@ const actions = {
   widget: (t, on) => { if (!on) return cfg({ widgets: S.widgets.filter(w => w.type !== t) }); if (S.widgets.some(w => w.type === t)) return; const spot = defaults().widgets.find(w => w.type === t), n = S.widgets.filter(w => w.side === 'l' && w.x > 700).length; cfg({ widgets: [...S.widgets, spot || { id: 'w' + Date.now(), type: t, side: 'l', x: 736 + (n % 2) * 40, y: 72 + n * 130 }] }); },
   openFriends: () => { friendIds.forEach(i => gone.add(i)); friendIds.clear(); set({ friends: 0 }); shell.openExternal('discord://-/channels/@me'); },
   openClaude: () => { claudeNews = claudeNews.map(m => ({ ...m, read: true })); claude(); shell.openExternal('claude:'); },
+  faults: () => faults.slice(0, 5),
   weight: () => ({ mb: Math.round(app.getAppMetrics().reduce((a, p) => a + (p.memory.privateBytes || p.memory.workingSetSize), 0) / 1024), cpu: Math.round(app.getAppMetrics().reduce((a, p) => a + p.cpu.percentCPUUsage, 0) * 10) / 10, parts: app.getAppMetrics().length }),
   openMusic: () => shell.openExternal('spotify:'), startMenu, hideStart: () => wins.start.hide(),
   power: k => { if (!WIN) return; const c = { lock: ['rundll32.exe', ['user32.dll,LockWorkStation']], sleep: ['rundll32.exe', ['powrprof.dll,SetSuspendState', '0,1,0']], restart: ['shutdown.exe', ['/r', '/t', '0']], off: ['shutdown.exe', ['/s', '/t', '0']] }[k]; if (c) require('child_process').spawn(c[0], c[1], { detached: true, stdio: 'ignore' }).unref(); },
@@ -290,4 +296,4 @@ app.whenReady().then(() => {
   globalShortcut.register('Control+Alt+S', () => studio());
   globalShortcut.register('Control+Alt+D', () => actions.desk(!live.desk));
 });
-module.exports = { actions, wins, live };
+module.exports = { actions, wins, live, onClip };

@@ -11,4 +11,4 @@ const app = path.join(out, 'resources', 'app'); for (const f of ['package.json',
 const exe = path.join(out, 'Vigil.exe'), nt = PE.NtExecutable.from(fs.readFileSync(exe)), res = PE.NtExecutableResource.from(nt), ico = R.Data.IconFile.from(fs.readFileSync(path.join(root, 'assets', 'icon.ico')));
 R.Resource.IconGroupEntry.replaceIconsForResource(res.entries, 1, 1033, ico.icons.map(i => i.data)); const vi = R.Resource.VersionInfo.fromEntries(res.entries)[0]; vi.setStringValues({ lang: 1033, codepage: 1200 }, { ProductName: 'Vigil', FileDescription: 'Vigil', CompanyName: '', OriginalFilename: 'Vigil.exe', InternalName: 'Vigil', LegalCopyright: '' }); vi.outputToResourceEntries(res.entries);
 res.outputResource(nt); fs.writeFileSync(exe, Buffer.from(nt.generate()));
-x('makensis', ['-V2', path.join(__dirname, 'setup.nsi')], { stdio: 'inherit' }); console.log('Done', (fs.statSync(path.join(dist, 'Vigil-Setup.exe')).size / 1e6).toFixed(0) + ' MB');
+x('makensis', ['-V2', ...(process.env.FAST ? ['-DFAST'] : []), path.join(__dirname, 'setup.nsi')], { stdio: 'inherit' }); console.log('Done', (fs.statSync(path.join(dist, 'Vigil-Setup.exe')).size / 1e6).toFixed(0) + ' MB');

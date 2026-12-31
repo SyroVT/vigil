@@ -3,7 +3,12 @@ Name "Vigil"
 OutFile "../dist/Vigil-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Vigil"
 RequestExecutionLevel user
+; Smaller download by default. Use FAST=1 while testing: a bigger file, built in seconds.
+!ifdef FAST
+SetCompressor zlib
+!else
 SetCompressor /SOLID lzma
+!endif
 Icon "../assets/icon.ico"
 UninstallIcon "../assets/icon.ico"
 !define K "Software\Microsoft\Windows\CurrentVersion\Uninstall\Vigil"
