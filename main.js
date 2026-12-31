@@ -163,8 +163,9 @@ const HANG = ['End call', 'Leave call', 'Hang up', 'End', 'Leave'], ANSWER = ['A
 async function press(names) { const r = await ask('press', { app: 'WhatsApp', names }); if (!r) { shell.openExternal('whatsapp:'); throw new Error('Could not find that button, so WhatsApp has been opened for you.'); } return r; }
 // Without the Discord connection, leaving means pressing Discord's own Disconnect button, which it only offers while its window is open.
 async function hangDiscord() {
-  const go = () => ask('press', { app: 'Discord', exe: true, names: ['Disconnect'] }); let r = await go().catch(() => null); if (r) return r;
-  shell.openExternal('discord:'); for (let i = 0; i < 3 && !r; i++) { await new Promise(ok => setTimeout(ok, 900)); r = await go().catch(() => null); }
+  const go = () => ask('press', { app: 'Discord', exe: true, names: ['Disconnect'] }); let r = null; const tries = async () => { for (let i = 0; i < 3 && !r; i++) { if (i) await new Promise(ok => setTimeout(ok, 1100)); r = await go().catch(() => null); } };
+  await tries(); if (r) return r; // Discord only lists its buttons a moment after it is first asked
+  shell.openExternal('discord:'); await tries();
   if (!r) throw new Error('Discord did not offer its Disconnect button, so it has been opened for you. Connect Discord in Settings to leave from here.'); return r;
 }
 // Mute and deafen without the Discord connection: the call's own microphone, and the sound of that app alone.
