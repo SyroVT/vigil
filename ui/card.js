@@ -12,7 +12,9 @@ const THEMES = { look: ['Match the look', null, null], blood: ['Smoke', '#5d5759
 
 // The round picture. It can sit anywhere in its circle and be zoomed; left edge = px * (circle - zoomed width), so the two never leave a gap.
 const aim = (i, a) => { i.style.objectPosition = i.style.transformOrigin = `${a.px}% ${a.py}%`; i.style.transform = `scale(${a.zoom})`; };
-function face(c) { const f = h('div', { class: 'face' }); if (!c.picture) { f.append(block(true)); return f; } const i = h('img', { src: url(c.picture), alt: '', draggable: 'false', onerror: () => f.replaceChildren(block(true)) }); aim(i, c); f.append(i); return f; }
+// With no picture an eye stands in, or your first letter when eyes are switched off.
+const stand = c => st.cfg.eyes === 'off' ? h('span', { style: 'font:600 34px var(--head);color:var(--accent)' }, (c.name || 'You')[0].toUpperCase()) : block(true);
+function face(c) { const f = h('div', { class: 'face' }); if (!c.picture) { f.append(stand(c)); return f; } const i = h('img', { src: url(c.picture), alt: '', draggable: 'false', onerror: () => f.replaceChildren(stand(c)) }); aim(i, c); f.append(i); return f; }
 const seeded = q => () => (q = (q * 16807) % 2147483647) / 2147483647;
 const svgOf = (w, ht, inner, cls) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('viewBox', `0 0 ${w} ${ht}`); e.setAttribute('width', w); e.setAttribute('height', ht); e.setAttribute('class', cls); e.setAttribute('aria-hidden', 'true'); e.innerHTML = inner; return e; };
 function quill(x, y, rot, s, pale) {

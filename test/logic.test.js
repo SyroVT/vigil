@@ -30,3 +30,14 @@ t('schedules', () => {
   a.equal(L.nextRun('25 5,11,17 * * *', now), Date.UTC(2026, 11, 31, 17, 25)); a.equal(L.nextRun('CRON_TZ=Africa/Johannesburg 49 6 * * *', now), Date.UTC(2027, 0, 1, 4, 49)); a.equal(L.nextRun('0 9 * * 1-5', now), Date.UTC(2027, 0, 1, 9, 0)); a.equal(L.nextRun('*/15 * * * *', now), now + 9e5);
 });
 t('friend requests are kept apart from messages', () => { const m = x => L.asMessage({ id: 1, app: 'Discord', texts: x, at: 1 }); a.ok(L.isFriend(m(['bot123', 'sent you a friend request']))); a.ok(!L.isFriend(m(['Kabelo', 'you on?']))); });
+const base = { look: 'omen', photo: null, sound: { style: 'wave', at: 'bottom' }, me: { name: 'You' }, pet: { on: true, name: 'Soot' }, peeks: true, widgets: [], pins: [], tasks: [], profile: 'casual', profiles: {} };
+const mine = { ...base, photo: 'C:\\a.png', me: { name: 'Sam', picture: 'C:\\me\\picture-1.png' }, widgets: [{ id: 'w1', type: 'discord', side: 'r', x: 5, y: 6, extra: 1 }], tasks: ['t'] };
+t('work starts plain and shows nothing personal', () => { const w = { ...mine, ...L.toProfile(mine, 'work', base) }; a.equal(w.profile, 'work'); a.equal(w.photo, null); a.equal(w.me.name, 'Sam'); a.ok(!w.me.picture && !w.peeks && !w.pet.on); a.ok(!w.widgets.some(x => x.type === 'discord')); a.deepEqual(w.tasks, ['t']); });
+t('flipping there and back loses nothing, and edits stay in their own profile', () => {
+  const w = { ...mine, ...L.toProfile(mine, 'work', base) }; w.look = 'berg'; w.tasks = ['t', 'u']; w.widgets[0].x = 999;
+  const c = { ...w, ...L.toProfile(w, 'casual', base) }; a.deepEqual(c.widgets, mine.widgets); a.equal(c.look, 'omen'); a.equal(c.photo, mine.photo); a.deepEqual(c.me, mine.me); a.deepEqual(c.tasks, ['t', 'u']);
+  const again = { ...c, ...L.toProfile(c, 'work', base) }; a.equal(again.look, 'berg'); a.equal(again.widgets[0].x, 999);
+});
+t('switching to the same or an unknown profile does nothing', () => { a.equal(L.toProfile(mine, 'casual', base), null); a.equal(L.toProfile(mine, 'constructor', base), null); });
+t('a kept profile gains settings added later', () => { const s = { ...mine, profiles: { work: { look: 'fog', sound: { at: 'off' } } } }, w = L.toProfile(s, 'work', { ...base, glass: 'smoked' }); a.equal(w.glass, 'smoked'); a.equal(w.sound.style, 'wave'); a.equal(w.sound.at, 'off'); });
+t('pictures of both profiles count as in use', () => { const w = { ...mine, ...L.toProfile(mine, 'work', base) }; a.deepEqual(L.inUse(w, x => x.photo), [mine.photo]); a.deepEqual(L.inUse(w, x => x.me && x.me.picture), [mine.me.picture]); });

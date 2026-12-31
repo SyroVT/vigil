@@ -15,6 +15,7 @@ A dark front page for Windows 10 and 11. It replaces the desktop, the taskbar an
 ## What it does
 
 - **Desktop:** four inked looks and ten calmer places, or your own picture or video. Widgets for Discord, Claude, music, clock, weather, habits, tasks, notes, countdown, water, moon, photos and PC health, each with an on/off switch.
+- **Two profiles:** Casual and Work, each with its own look, wallpaper, card, widgets, dock apps and message pop-ups. One shortcut switches between them.
 - **Your card:** a profile card you can dress up: profile picture (pick, paste or drop one, then zoom and position it), name style, theme colours, banner, picture decoration, nameplate, frame and a drifting effect.
 - **Sound wave:** follows whatever your speakers are playing, along any edge of the screen or as a widget, in seven styles. The sound is measured and thrown away, never recorded.
 - **Top bar:** move the mouse to the top of the screen for music with synced words, messages, calls, a volume for every app, a focus timer, tasks, the last 24 things you copied, a shelf for files, and screen recording.
@@ -34,7 +35,7 @@ A dark front page for Windows 10 and 11. It replaces the desktop, the taskbar an
 
 The installer is not code-signed, so Windows SmartScreen warns about it the first time.
 
-Shortcuts: the Windows key or Ctrl Alt Space opens Start, Ctrl Alt S opens settings, Ctrl Alt D swaps to the plain Windows desktop and back.
+Shortcuts: the Windows key or Ctrl Alt Space opens Start, Ctrl Alt S opens settings, Ctrl Alt D swaps to the plain Windows desktop and back, Ctrl Alt P switches between Casual and Work.
 
 ## Connecting things
 

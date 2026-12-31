@@ -25,6 +25,7 @@ const defaults = () => ({
   habits: [{ id: 'h1', name: 'Move' }, { id: 'h2', name: 'Study' }, { id: 'h3', name: 'Sleep by 11' }], habitLog: {},
   tasks: [], notes: '', water: { day: '', n: 0, goal: 8 }, countdown: { name: 'New year', date: `${new Date().getFullYear() + 1}-01-01` }, photos: [],
   pins: [], blocklist: ['YouTube', 'Instagram', 'TikTok', 'Reddit', 'Netflix'], focusMins: 25, breakMins: 5, discord: { clientId: '' }, board: { items: [], paper: 'plan' },
+  profile: 'casual', profiles: {},
 });
 // Optional and never committed: your own starting settings, baked into a private build. See personal.example.json.
 const personal = () => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'personal.json'), 'utf8')); } catch { return {}; } };
@@ -226,17 +227,29 @@ function shrink(from, to, w, h) {
   if (!/\.(jpe?g|png)$/i.test(from)) return false; const i = nativeImage.createFromPath(from), s = i.getSize(), k = Math.max(w / s.width, h / s.height); if (i.isEmpty() || k > .87) return false;
   const o = i.resize({ width: Math.round(s.width * k), height: Math.round(s.height * k), quality: 'best' }); fs.writeFileSync(to, /png$/i.test(to) ? o.toPNG() : o.toJPEG(93)); return true;
 }
-function fitWall() {
-  const p = S.photo; if (!p || !/\.(jpe?g|png)$/i.test(p)) return set({ wall: null });
+const wallKey = (p, w, h) => { const t = fs.statSync(p); return require('crypto').createHash('sha1').update([p, t.mtimeMs, t.size, w, h].join('|')).digest('hex').slice(0, 16) + '.jpg'; };
+const fits = p => !!p && /\.(jpe?g|png)$/i.test(p);
+function wallFor(p) {
+  if (!fits(p)) return null;
   try {
-    const d = screen.getPrimaryDisplay(), w = Math.round(d.bounds.width * d.scaleFactor), h = Math.round(d.bounds.height * d.scaleFactor), dir = path.join(app.getPath('userData'), 'wall'), t = fs.statSync(p);
-    const to = path.join(dir, require('crypto').createHash('sha1').update([p, t.mtimeMs, t.size, w, h].join('|')).digest('hex').slice(0, 16) + '.jpg'); if (live.wall === to) return;
-    if (!fs.existsSync(to)) { fs.mkdirSync(dir, { recursive: true }); for (const f of fs.readdirSync(dir)) fs.rmSync(path.join(dir, f), { force: true }); if (!shrink(p, to, w, h)) return set({ wall: null }); }
-    set({ wall: to });
-  } catch (e) { fault(e); set({ wall: null }); }
+    const d = screen.getPrimaryDisplay(), w = Math.round(d.bounds.width * d.scaleFactor), h = Math.round(d.bounds.height * d.scaleFactor), dir = path.join(app.getPath('userData'), 'wall'), name = wallKey(p, w, h), to = path.join(dir, name);
+    if (fs.existsSync(to)) return to;
+    // Making the small copy takes a moment, so the other profile's copy stays too, or every flip would make it again.
+    fs.mkdirSync(dir, { recursive: true }); const keep = L.inUse(S, x => x.photo).filter(fits).map(x => { try { return wallKey(x, w, h); } catch { return null; } });
+    for (const f of fs.readdirSync(dir)) if (!keep.includes(f)) fs.rmSync(path.join(dir, f), { force: true });
+    return shrink(p, to, w, h) ? to : null;
+  } catch (e) { fault(e); return null; }
+}
+const fitWall = () => set({ wall: wallFor(S.photo) });
+// Flip between Casual and Work. The wallpaper goes out with the rest, so no window ever draws half of each.
+function profile(to) {
+  if (live.quiet) return; const next = L.toProfile(S, to || (S.profile === 'work' ? 'casual' : 'work'), defaults()); if (!next) return;
+  Object.assign(S, next); save(); live.wall = wallFor(S.photo); live.peek = null; push({ cfg: S, wall: live.wall, peek: null });
+  redock(); hear(); trayMenu(); takePins().catch(() => {}); if (!live.desk) actions.desk(true);
+  peek({ kind: 'note', icon: S.profile === 'work' ? 'briefcase' : 'house', title: `${L.PROFILES[S.profile]} profile`, text: 'Ctrl Alt P switches back.' }, 2500);
 }
 // Vigil keeps its own copy, so moving or deleting the original never empties the card.
-const wear = async (which, ext, put) => { const dir = path.join(app.getPath('userData'), 'me'), p = path.join(dir, `${which}-${Date.now()}.${ext}`); await fs.promises.mkdir(dir, { recursive: true }); await put(p); shrink(p, p, 1100, 1100); cfg({ me: { ...S.me, [which]: p, ...(which === 'picture' ? { px: 50, py: 50, zoom: 1 } : {}) } }); for (const f of await fs.promises.readdir(dir)) if (f.startsWith(which + '-') && f !== path.basename(p)) fs.promises.unlink(path.join(dir, f)).catch(() => {}); return true; };
+const wear = async (which, ext, put) => { const dir = path.join(app.getPath('userData'), 'me'), p = path.join(dir, `${which}-${Date.now()}.${ext}`); await fs.promises.mkdir(dir, { recursive: true }); await put(p); shrink(p, p, 1100, 1100); cfg({ me: { ...S.me, [which]: p, ...(which === 'picture' ? { px: 50, py: 50, zoom: 1 } : {}) } }); for (const f of await fs.promises.readdir(dir)) if (f.startsWith(which + '-') && !L.inUse(S, x => x.me && x.me[which]).some(x => path.basename(x) === f)) fs.promises.unlink(path.join(dir, f)).catch(() => {}); return true; };
 const PIC = /\.(jpe?g|png|webp|gif|avif)$/i, wearFile = (which, from) => PIC.test(from) && wear(which, path.extname(from).slice(1).toLowerCase(), to => fs.promises.copyFile(from, to));
 const pickMe = async which => { const p = (await pickImages(false))[0]; if (p) await wearFile(which === 'banner' ? 'banner' : 'picture', p); };
 const pasteMe = async () => { for (const i of await clipboard.read().catch(() => [])) { const t = i.types.find(x => x.startsWith('image/')); if (!t) continue; const img = nativeImage.createFromBuffer(Buffer.from(await (await i.getType(t)).arrayBuffer())); if (!img.isEmpty()) return wear('picture', 'png', to => fs.promises.writeFile(to, img.toPNG())); } return false; };
@@ -244,8 +257,8 @@ const launch = id => /^[a-z]:\\|^\\\\/i.test(id) ? shell.openPath(id) : require(
 const pickImages = async (many, video) => { const r = await dialog.showOpenDialog(wins.studio && !wins.studio.isDestroyed() ? wins.studio : null, { properties: ['openFile', ...(many ? ['multiSelections'] : [])], filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', ...(video ? ['mp4', 'webm'] : [])] }] }); return r.canceled ? [] : r.filePaths; };
 const actions = {
   zone: (n, z) => { if (zones[n]) zones[n] = z; },
-  cfg: p => { const ok = Object.keys(defaults()); cfg(Object.fromEntries(Object.entries(p).filter(([k]) => ok.includes(k)))); if ('pins' in p) redock(); if ('sound' in p || 'widgets' in p) hear(); if ('city' in p) refreshWeather(); if ('photo' in p) fitWall(); if ('taskbar' in p) { setTimeout(layout, 700); ask('taskbar', { hide: !!p.taskbar }).then(layout).catch(() => {}); trayMenu(); } if (['login', 'winkey', 'browserMusic'].some(k => k in p)) system(); },
-  studio, edit: on => { set({ edit: on }); }, tab: t => { set({ tab: { name: t, key: Date.now() } }); wins.island.focus(); },
+  cfg: p => { const ok = Object.keys(defaults()); cfg(Object.fromEntries(Object.entries(p).filter(([k]) => ok.includes(k) && k !== 'profile' && k !== 'profiles'))); if ('pins' in p) redock(); if ('sound' in p || 'widgets' in p) hear(); if ('city' in p) refreshWeather(); if ('photo' in p) fitWall(); if ('taskbar' in p) { setTimeout(layout, 700); ask('taskbar', { hide: !!p.taskbar }).then(layout).catch(() => {}); trayMenu(); } if (['login', 'winkey', 'browserMusic'].some(k => k in p)) system(); },
+  studio, profile, edit: on => { set({ edit: on }); }, tab: t => { set({ tab: { name: t, key: Date.now() } }); wins.island.focus(); },
   media: (a, pos) => { if (DEMO) { if (a === 'toggle') set({ media: { ...live.media, playing: !live.media.playing, pos: live.media.pos, at: Date.now() } }); return; } return ask('media', { a, pos }); },
   volume: v => ask('volume', { v }), mute: on => ask('mute', { on }), appVolume: (a, v) => ask('app.volume', { app: a, v }), watchAudio: on => ask('audio.watch', { on }),
   callMute: () => { const c = live.call; if (!c) return; if (c.app === 'discord' && voice) return DEMO ? (voice = { ...voice, mute: !voice.mute }, onCall()) : discord.mute(!c.muted); return ask('mic', { on: !c.muted }).then(() => { set({ audio: { ...live.audio, micMuted: !c.muted } }); onCall(); }); },
@@ -309,6 +322,7 @@ function trayMenu() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Vigil', click: () => studio() }, { label: live.desk ? 'Show the normal Windows desktop' : 'Bring Vigil back', click: () => actions.desk(!live.desk) },
+    ...Object.entries(L.PROFILES).map(([k, n]) => ({ label: `${n} profile`, type: 'radio', checked: S.profile === k, click: () => profile(k) })), { type: 'separator' },
     { label: 'Hide the Windows taskbar', type: 'checkbox', checked: S.taskbar, click: i => actions.cfg({ taskbar: i.checked }) }, { type: 'separator' }, { label: 'Quit Vigil', click: () => app.quit() }]));
 }
 const demo = DEMO ? require('./lib/demo') : null;
@@ -333,5 +347,6 @@ app.whenReady().then(() => {
   globalShortcut.register('Control+Alt+Space', () => { if (!live.quiet) startMenu(); });
   globalShortcut.register('Control+Alt+S', () => studio());
   globalShortcut.register('Control+Alt+D', () => actions.desk(!live.desk));
+  globalShortcut.register('Control+Alt+P', () => profile());
 });
 module.exports = { actions, wins, live, onClip };
