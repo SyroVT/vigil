@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#000}canvas{display:block;width:2560px;height:1440px}</style><canvas id="v"></canvas><script src="reze-kit.js"></script><script>
+const K = 1.5, W = 2560, H = 1440, SEA = 905, FX = 1640, FY = 452;
+const mk = () => { const e = document.createElement('canvas'); e.width = W * K; e.height = H * K; const c = e.getContext('2d'); c.scale(K, K); return [e, c]; };
+const [up, c] = mk(), r = rng(4821);
+// ---- Sky
+let g = c.createLinearGradient(0, 0, 0, SEA); g.addColorStop(0, '#0c0820'); g.addColorStop(.5, '#1d1140'); g.addColorStop(1, '#4a2a7c'); c.fillStyle = g; c.fillRect(0, 0, W, SEA + 5);
+g = c.createRadialGradient(FX, FY, 60, FX, FY, 1050); g.addColorStop(0, 'rgba(190,120,255,.75)'); g.addColorStop(.45, 'rgba(120,70,210,.32)'); g.addColorStop(1, 'rgba(90,50,180,0)'); c.fillStyle = g; c.fillRect(0, 0, W, SEA);
+for (let i = 0; i < 260; i++) { const x = r() * W, y = r() * 620; if (Math.hypot(x - FX, y - FY) < 660) continue; c.fillStyle = `rgba(235,225,255,${.25 + r() * .6})`; c.beginPath(); c.arc(x, y, .6 + r() * r() * 2.2, 0, TAU); c.fill(); }
+dots(c, 0, 420, W, SEA, 11, (x, y) => Math.max(0, (y - 420) / (SEA - 420)) * 2.6 * (.55 + .45 * Math.min(1, Math.abs(x - FX) / 700)), 'rgba(11,7,22,.42)');
+// ---- The blast: streaks, smoke, then the daisy it opens into
+const ring = (n, d0, d1, w0, col, len) => { c.strokeStyle = col; c.lineCap = 'round'; for (let i = 0; i < n; i++) { const a = r() * TAU, d = lerp(d0, d1, r()), l = len * (.4 + r()); c.lineWidth = w0 * (.4 + r()); c.beginPath(); c.moveTo(FX + Math.cos(a) * d, FY + Math.sin(a) * d); c.lineTo(FX + Math.cos(a) * (d + l), FY + Math.sin(a) * (d + l)); c.stroke(); } };
+ring(120, 520, 780, 3, 'rgba(214,190,255,.75)', 70); ring(50, 560, 860, 2.4, 'rgba(255,180,90,.9)', 46);
+const puffs = (n, d, q, wob) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU + (r() - .5) * .16, e = d + (r() - .5) * wob; return [FX + Math.cos(a) * e, FY + Math.sin(a) * e * .97, q * (.65 + r() * .7)]; });
+// Each puff has its own ink line, far ring first, so the cloud reads as rolling smoke and not one shape.
+for (const [n, d, q, wob, cols] of [[30, 500, 62, 110, ['#21114a', '#34206c', '#4a3192']], [27, 430, 70, 70, ['#34206c', '#5535a3', '#7a4fd0']], [24, 350, 74, 50, ['#5535a3', '#8a55d8', '#c27be8']]]) for (const p of puffs(n, d, q, wob).sort(() => r() - .5)) smoke(c, [p, [p[0] + (r() - .5) * p[2], p[1] + (r() - .5) * p[2], p[2] * .62]], cols, FX, FY, 4.5);
+c.fillStyle = '#c27be8'; c.beginPath(); c.arc(FX, FY, 340, 0, TAU); c.fill();
+g = c.createRadialGradient(FX, FY, 200, FX, FY, 470); g.addColorStop(0, 'rgba(255,150,70,.95)'); g.addColorStop(.7, 'rgba(255,110,120,.45)'); g.addColorStop(1, 'rgba(255,110,160,0)'); c.save(); c.globalCompositeOperation = 'screen'; c.fillStyle = g; c.fillRect(FX - 500, FY - 500, 1000, 1000); c.restore();
+c.fillStyle = INK; for (let i = 0; i < 46; i++) { const a = i / 46 * TAU + r() * .1, l = 440 + r() * 90, w = .018 + r() * .02; c.beginPath(); c.moveTo(FX + Math.cos(a - w) * 200, FY + Math.sin(a - w) * 200); c.lineTo(FX + Math.cos(a) * l, FY + Math.sin(a) * l); c.lineTo(FX + Math.cos(a + w) * 200, FY + Math.sin(a + w) * 200); c.fill(); }
+daisy(c, FX, FY, 405, rng(77), { turn: .08, heart: .235, n: 420 });
+// Petals torn loose, their edges still burning.
+for (let i = 0; i < 26; i++) { const a = i / 26 * TAU + r() * .2, d = 560 + r() * 330, x = FX + Math.cos(a) * d, y = FY + Math.sin(a) * d * .85; if (y > SEA - 60 || y < 10) continue; const s = 34 + r() * 48; c.save(); c.translate(x, y); c.rotate(a + 1.57 + (r() - .5) * 1.6); c.scale(1, .7 + r() * .3); if (r() > .45) { c.shadowColor = '#ff8a3a'; c.shadowBlur = 26 * K; } petal(c, s * 1.7, s * .55, r, { line: 3 }); c.restore(); }
+for (let i = 0; i < 150; i++) { const a = r() * TAU, d = 480 + Math.pow(r(), .7) * 520; c.fillStyle = r() > .4 ? '#ffc06a' : '#f3eaff'; c.beginPath(); c.arc(FX + Math.cos(a) * d, FY + Math.sin(a) * d * .8, 1 + r() * 2.8, 0, TAU); c.fill(); }
+// ---- Far side: trees, the school, the fence
+c.fillStyle = '#1a0f36'; for (let i = 0; i < 120; i++) { const x = i / 119 * W, q = 26 + r() * 40; c.beginPath(); c.arc(x, SEA - 34 - r() * 30, q, 0, TAU); c.fill(); } c.fillRect(0, SEA - 50, W, 60);
+const school = (x, y, w, h, n) => { c.fillStyle = '#120a28'; c.fillRect(x, y, w, h); c.fillStyle = '#2a1a52'; c.fillRect(x, y, w, 7); c.fillRect(x - 8, y - 6, w + 16, 8); for (let f = 0; f * 58 + 30 < h - 30; f++) for (let i = 0; i < n; i++) { const X = x + 20 + i * (w - 40) / n, lit = r() > .86; c.fillStyle = lit ? '#ffcf7d' : '#22154a'; c.fillRect(X, y + 26 + f * 58, (w - 40) / n - 9, 30); c.fillStyle = '#120a28'; c.fillRect(X + ((w - 40) / n - 9) / 2 - 1.5, y + 26 + f * 58, 3, 30); } };
+school(120, 655, 640, 260, 14); school(330, 590, 150, 70, 2); c.fillStyle = '#2a1a52'; c.beginPath(); c.arc(405, 622, 22, 0, TAU); c.fill(); c.strokeStyle = '#e9deff'; c.lineWidth = 3; c.stroke(); c.beginPath(); c.moveTo(405, 622); c.lineTo(405, 607); c.moveTo(405, 622); c.lineTo(415, 628); c.stroke();
+c.strokeStyle = 'rgba(8,5,18,.95)'; c.lineWidth = 1.5; c.beginPath(); for (let x = -120; x < W + 120; x += 17) { c.moveTo(x, SEA - 118); c.lineTo(x + 118, SEA); c.moveTo(x + 118, SEA - 118); c.lineTo(x, SEA); } c.stroke(); c.lineWidth = 6; c.beginPath(); c.moveTo(0, SEA - 118); c.lineTo(W, SEA - 118); for (let x = 60; x < W; x += 210) { c.moveTo(x, SEA - 126); c.lineTo(x, SEA); } c.stroke();
+// The far edge of the pool, with its starting blocks.
+c.fillStyle = '#0b0716'; c.fillRect(0, SEA - 9, W, 30); c.fillStyle = '#8f7bc9'; c.fillRect(0, SEA - 6, W, 11); c.fillStyle = '#4b3a86'; c.fillRect(0, SEA + 5, W, 10); for (let i = 0; i < 9; i++) { const x = 90 + i * 300; c.fillStyle = INK; c.fillRect(x - 4, SEA - 34, 74, 36); c.fillStyle = '#cfc0f5'; c.fillRect(x, SEA - 30, 66, 9); c.fillStyle = '#6a55ab'; c.fillRect(x, SEA - 21, 66, 19); }
+// ---- Water: the sky again, upside down, broken into bands that widen as they come closer
+const [out, o] = mk(); o.drawImage(up, 0, 0, W, H); const w0 = SEA + 15;
+for (let y = w0; y < H; y += .5) { const d = (y - w0) / (H - w0), src = Math.max(0, SEA - 10 - (y - w0) * 1.62 - Math.sin(y * .3) * 2.4), a = 2 + d * 30, sh = Math.sin(y * (.34 - d * .2) + Math.sin(y * .07) * 2) * a + Math.sin(y * .13) * a * .5; o.drawImage(up, 0, src * K, W * K, 2 * K, sh, y, W, 1); o.drawImage(up, 0, src * K, 60 * K, 2 * K, sh - 60, y, 62, 1); if (sh > 0) o.drawImage(up, 0, src * K, 40, 2 * K, 0, y, sh + 1, 1); else o.drawImage(up, (W - 40) * K, src * K, 40, 2 * K, W + sh - 1, y, -sh + 2, 1); }
+g = o.createLinearGradient(0, w0, 0, H); g.addColorStop(0, 'rgba(38,20,92,.30)'); g.addColorStop(.5, 'rgba(24,20,92,.52)'); g.addColorStop(1, 'rgba(12,10,48,.80)'); o.fillStyle = g; o.fillRect(0, w0, W, H - w0);
+// Ripples as flat ink and light lozenges.
+const rip = (n, col, f) => { for (let i = 0; i < n; i++) { const d = Math.pow(r(), .8), y = w0 + 6 + d * (H - w0), x = r() * W, l = (14 + r() * 60) * (.35 + d * 2.1), t = (1 + r() * 2.2) * (.4 + d * 2.2); if (f && Math.abs(x - FX) > 180 + d * 380) continue; o.fillStyle = col(d); o.beginPath(); o.moveTo(x - l, y); o.quadraticCurveTo(x, y - t * 1.6, x + l, y); o.quadraticCurveTo(x, y + t, x - l, y); o.fill(); } };
+rip(900, () => 'rgba(11,7,30,.55)'); rip(420, () => 'rgba(150,120,235,.50)'); rip(900, d => r() > .3 ? 'rgba(251,248,255,.92)' : 'rgba(255,176,84,.92)', true); rip(200, () => 'rgba(120,235,215,.42)');
+// Lane ropes running towards us.
+for (const [a, b] of [[700, -160], [1240, 1010], [1910, 2190]]) for (let i = 0; i < 90; i++) { const t = Math.pow(i / 90, 1.7), x = lerp(a, b, t), y = lerp(w0 + 2, H + 20, t) + Math.sin(i * .8) * t * 5, q = 1.4 + t * 11; o.fillStyle = INK; o.beginPath(); o.ellipse(x, y, q + 1.5, q * .8 + 1.5, 0, 0, TAU); o.fill(); o.fillStyle = (i / 6 | 0) & 1 ? '#efe7ff' : '#8d62e0'; o.beginPath(); o.ellipse(x, y - q * .1, q, q * .72, 0, 0, TAU); o.fill(); }
+window.O = o; window.R = r;
+</script><script src="reze-front.js"></script><script>
+const v = document.getElementById('v'), vc = v.getContext('2d'); v.width = W; v.height = H; vc.imageSmoothingQuality = 'high'; vc.drawImage(out, 0, 0, W, H); window.done = v;
+</script>

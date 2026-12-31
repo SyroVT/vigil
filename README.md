@@ -7,6 +7,7 @@ A dark front page for Windows 10 and 11. It replaces the desktop, the taskbar an
 ![Vigil with the Omen look](docs/omen.jpg)
 ![Vigil with the Ash look and a Discord call open](docs/ash.jpg)
 ![The card editor](docs/card.jpg)
+![The Reze theme](docs/reze.jpg)
 
 *Screenshots use the built-in demo. The people, songs and messages are made up.*
 
