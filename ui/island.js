@@ -99,7 +99,7 @@ function drawPeek() {
   else e.replaceChildren(ic(p.icon, 28), h('div', { class: 'grow' }, h('div', { class: 'h' }, p.title), h('div', { class: 'dim' }, p.text)));
   zones();
 }
-const inkEl = document.getElementById('ink'); let inkOf = null; const inkIn = () => { if (inkOf === st.cfg.eyes) return; inkOf = st.cfg.eyes; inkEl.replaceChildren(...(inkOf === 'off' ? [] : [inkBand(720, 92, 1337, 26)])); document.body.classList.toggle('plain', inkOf === 'off'); zones(); };
+const inkEl = document.getElementById('ink'); let inkOf = null; const inkIn = () => { if (inkOf === bandKey()) return; inkOf = bandKey(); inkEl.replaceChildren(...[band(720, 92, 1337, 26)].filter(Boolean)); document.body.classList.toggle('plain', st.cfg.eyes === 'off'); zones(); };
 // Tell the main process which part of this see-through window takes clicks.
 function zones() {
   const tuck = isle.classList.contains('tuck') && !open && !st.peek, w = open ? 660 : st.peek ? (st.peek.kind === 'call' ? 480 : 440) : 250, ht = open ? HEIGHT[tab] : st.peek ? 84 : 34;

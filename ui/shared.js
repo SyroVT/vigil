@@ -15,10 +15,14 @@ async function run(name, ...args) { const r = await api.run(name, args); if (r &
 let toast = m => console.warn(m);
 
 /* The eye. Anything Vigil counts is a row of them: shut until it is done, open once it is. */
-function block(lit, size) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 40 26'); s.setAttribute('class', 'blk' + (lit ? ' lit' : '')); s.innerHTML = '<g class="c" fill="none" stroke-width="2.6" stroke-linecap="round"><path d="M4 11Q20 23 36 11M11 17L8.500 22M20 19V24.500M29 17L31.500 22"/></g><g class="o"><path d="M1 14Q19 -5 39 11Q23 30 1 14Z" fill="#f4ece8"/><circle class="iris" cx="20.500" cy="12.500" r="8"/><path d="M20.500 6Q24 12.500 20.500 19Q17 12.500 20.500 6Z" fill="#090304"/><circle cx="23.500" cy="9.500" r="1.700" fill="#fff"/></g>'; if (size) { s.style.width = size + 'px'; s.style.flex = 'none'; } return s; }
+function block(lit, size) { const mk = st && lookOn().mark, s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 40 26'); s.setAttribute('class', 'blk' + (lit ? ' lit' : '')); s.innerHTML = mk ? `<g class="c">${mk.off}</g><g class="o">${mk.on}</g>` : '<g class="c" fill="none" stroke-width="2.6" stroke-linecap="round"><path d="M4 11Q20 23 36 11M11 17L8.500 22M20 19V24.500M29 17L31.500 22"/></g><g class="o"><path d="M1 14Q19 -5 39 11Q23 30 1 14Z" fill="#f4ece8"/><circle class="iris" cx="20.500" cy="12.500" r="8"/><path d="M20.500 6Q24 12.500 20.500 19Q17 12.500 20.500 6Z" fill="#090304"/><circle cx="23.500" cy="9.500" r="1.700" fill="#fff"/></g>'; if (size) { s.style.width = size + 'px'; s.style.flex = 'none'; } return s; }
 // The logo: an eye cut by a V. Always one flat colour.
 function logo(size) { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), id = 'v' + Math.random().toString(36).slice(2); e.setAttribute('viewBox', '2 12 96 76'); e.setAttribute('aria-hidden', 'true'); e.style.cssText = `width:${size}px;flex:none;display:block`; e.innerHTML = `<mask id="${id}"><path d="M4 50C20 24 34 15 50 15S80 24 96 50C80 76 66 85 50 85S20 76 4 50Z" fill="#fff"/><path d="M27 6L50 70L73 6" fill="none" stroke="#000" stroke-width="10" stroke-miterlimit="8"/></mask><rect width="100" height="100" fill="currentColor" mask="url(#${id})"/>`; return e; }
 const wall = (n, lit, cols, gap = 3) => h('div', { class: 'blocks', style: `grid-template-columns:repeat(${cols},1fr);gap:${gap}px` }, Array.from({ length: n }, (_, i) => cols > 12 ? h('i', { class: 'tick' + (i < lit ? ' lit' : '') }) : block(i < lit)));
+
+// The edge of the top bar and Start. A theme can bring its own.
+const bandKey = () => `${st.cfg.eyes}|${lookOn().band ? st.cfg.look : ''}`;
+function band(w, ht, seed, eyes) { const f = ADD.frame[lookOn().band]; if (st.cfg.eyes === 'off') return null; if (!f) return inkBand(w, ht, seed, eyes); const e = f.draw(w, ht, { flip: false, band: true, look: lookOn() }); if (e) e.classList.add('ink'); return e; }
 
 /* The ink: a torn black edge with eyes in it. It frames the two things that watch for you, the top bar and your card, and nothing else. */
 function inkBand(w, ht, seed, eyes, flip, style = st.cfg.eyes) {
@@ -57,7 +61,8 @@ addEventListener('pointermove', e => { const r = document.documentElement; r.sty
 function dress() {
   const k = LOOKS[st.cfg.look] || LOOKS.omen, r = document.documentElement;
   r.style.setProperty('--tint', k.tint); r.style.setProperty('--accent', k.accent); r.style.setProperty('--smoke', k.smoke || 'transparent');
-  r.className = [k.ink === 'dark' ? 'dark-ink' : '', st.cfg.glass, st.cfg.font === 'easy' ? 'easy' : '', k.dark ? 'flat' : ''].join(' ').trim();
+  r.className = [k.ink === 'dark' ? 'dark-ink' : '', st.cfg.glass, st.cfg.font === 'easy' ? 'easy' : '', k.dark ? 'flat' : '', k.set ? `t-${k.set} l-${st.cfg.look}` : ''].join(' ').trim();
+  if (k.font && st.cfg.font !== 'easy') r.style.setProperty('--show', k.font); else r.style.removeProperty('--show');
 }
 const watch = (keys, f) => { subs.push([keys, f]); };
 async function boot(start) {

@@ -1,5 +1,5 @@
 const q = document.getElementById('q'), body = document.getElementById('body'), foot = document.getElementById('foot'); let apps = [], hits = [], sel = 0, n = 0, sure = '';
-const inkS = document.getElementById('ink'); let inkOf = null; const inkIn = () => { if (inkOf === st.cfg.eyes) return; inkOf = st.cfg.eyes; inkS.replaceChildren(...(inkOf === 'off' ? [] : [inkBand(780, 96, 2027, 24)])); };
+const inkS = document.getElementById('ink'); let inkOf = null; const inkIn = () => { if (inkOf === bandKey()) return; inkOf = bandKey(); inkS.replaceChildren(...[band(780, 96, 2027, 24)].filter(Boolean)); };
 const go = r => { run('hideStart'); r.path ? run('openPath', r.path) : run('launch', r.id); };
 const JUNK = /uninstall|readme|release notes|documentation|website|help$|manual|\(online\)|on the web/i;
 function home() {

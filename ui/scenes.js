@@ -80,6 +80,7 @@ void main(){
 const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
 function paint(id, w, hgt) {
+  if (LOOKS[id].wall) { const o = document.createElement('canvas'); o.width = w; o.height = hgt; LOOKS[id].wall(o.getContext('2d'), w, hgt, rng(id.length * 977 + 13)); return o; }
   const k = LOOKS[id], g = document.createElement('canvas'); g.width = w; g.height = hgt;
   const gl = g.getContext('webgl', { preserveDrawingBuffer: true, antialias: false }), out = document.createElement('canvas'); out.width = w; out.height = hgt; const c = out.getContext('2d');
   if (gl) {
@@ -160,13 +161,14 @@ const FRONT = {
 // What drifts through the air. Capped at 25 frames a second, and stopped whenever nobody can see it.
 class Weather {
   constructor(cv) { this.c = cv; this.x = cv.getContext('2d'); this.on = false; this.p = []; }
-  set(kind, bw = innerWidth, bh = innerHeight, count) { this.kind = kind; const w = this.w = bw, h = this.h = bh, k = this.k = bw > 1700 ? .6 : 1; this.c.width = Math.round(bw * k); this.c.height = Math.round(bh * k); const n = count ? (kind ? count : 0) : { crows: 9, rain: 170, snow: 150, petals: 46, embers: 50, feathers: 34, bubbles: 40, pollen: 46, stars: 26, fog: 7 }[kind] || 0; this.p = Array.from({ length: n }, () => ({ x: Math.random() * w, y: Math.random() * h, z: .3 + Math.random() * .7, a: Math.random() * 6.28 })); if (!n) { this.x.clearRect(0, 0, w, h); } this.flash = 0; }
+  set(kind, bw = innerWidth, bh = innerHeight, count) { this.kind = kind; const w = this.w = bw, h = this.h = bh, k = this.k = bw > 1700 ? .6 : 1; this.c.width = Math.round(bw * k); this.c.height = Math.round(bh * k); const n = count ? (kind ? count : 0) : { crows: 9, rain: 170, snow: 150, petals: 46, embers: 50, feathers: 34, bubbles: 40, pollen: 46, stars: 26, fog: 7 }[kind] || (ADD.effect[kind] || {}).wide || 0; this.p = Array.from({ length: n }, () => ({ x: Math.random() * w, y: Math.random() * h, z: .3 + Math.random() * .7, a: Math.random() * 6.28 })); if (!n) { this.x.clearRect(0, 0, w, h); } this.flash = 0; }
   play(on) { if (on === this.on) return; this.on = on; if (on) { this.last = 0; this.next(); } }
   next() { clearTimeout(this.timer); this.timer = setTimeout(() => requestAnimationFrame(t => this.loop(t)), 38); }
   loop(t) { if (!this.on) return; this.next(); const d = Math.min(.06, (t - this.last) / 1000); this.last = t; if (this.p.length) this.draw(d, t / 1000); }
   draw(d, t) {
-    const { x: c, p, kind } = this, W = this.w, H = this.h; c.setTransform(this.k, 0, 0, this.k, 0, 0); c.clearRect(0, 0, W, H); const small = W < 500;
+    const { x: c, p, kind } = this, W = this.w, H = this.h; c.setTransform(this.k, 0, 0, this.k, 0, 0); c.clearRect(0, 0, W, H); const small = W < 500, own = ADD.effect[kind];
     for (const q of p) {
+      if (own) own.draw(c, q, d, t, W, H);
       if (kind === 'rain') { q.y += 1100 * q.z * d; q.x -= 130 * q.z * d; c.strokeStyle = `rgba(210,225,240,${.10 + q.z * .16})`; c.lineWidth = q.z * 1.3; c.beginPath(); c.moveTo(q.x, q.y); c.lineTo(q.x + 3 * q.z, q.y - 26 * q.z); c.stroke(); }
       else if (kind === 'snow') { q.y += 46 * q.z * d; q.x += Math.sin(t * .7 + q.a) * 16 * d; c.fillStyle = `rgba(255,255,255,${q.z * .8})`; c.beginPath(); c.arc(q.x, q.y, 1 + q.z * 2.4, 0, 7); c.fill(); }
       else if (kind === 'petals') { q.y += 44 * q.z * d; q.x += (18 + Math.sin(t + q.a) * 34) * d; c.save(); c.translate(q.x, q.y); c.rotate(t * .8 + q.a); c.fillStyle = `rgba(214,176,240,${.4 + q.z * .5})`; c.beginPath(); c.ellipse(0, 0, 7 * q.z, 4 * q.z * Math.abs(Math.cos(t * 1.1 + q.a)) + 1, 0, 0, 7); c.fill(); c.restore(); }

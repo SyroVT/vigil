@@ -1,13 +1,13 @@
 // Your card: everything about how it looks, and the pieces it is dressed with. All of it is drawn here.
-const ME = { name: 'You', line: '', status: 'online', picture: null, px: 50, py: 50, zoom: 1, banner: null, c1: null, c2: null, plate: 'none', deco: 'none', font: 'grenze', fill: 'solid', n1: null, n2: null, effect: 'none', frame: 'inked' };
+const ME = { name: 'You', line: '', status: 'online', picture: null, px: 50, py: 50, zoom: 1, banner: null, c1: null, c2: null, plate: 'none', deco: 'none', font: 'grenze', fill: 'solid', n1: null, n2: null, effect: 'none', frame: 'inked', bannerArt: null };
 const me = () => ({ ...ME, ...st.cfg.me });
 const STATUS = { online: ['Online', '#45a366'], away: ['Away', '#e0a030'], busy: ['Do not disturb', '#d8402f'], hidden: ['Invisible', '#8a8488'] };
-const NAMEFONT = { grenze: ['Grenze', 600, 1], cinzel: ['Cinzel', 600, .84], pirata: ['Pirata', 400, 1.12], metal: ['MetalMania', 400, 1.02], bebas: ['Bebas', 400, 1.12], clean: ['Instrument', 700, .84], easy: ['Lexend', 600, .8], mono: ['Mono', 700, .7] };
+const NAMEFONT = { grenze: ['Grenze', 600, 1], cinzel: ['Cinzel', 600, .84], pirata: ['Pirata', 400, 1.12], metal: ['MetalMania', 400, 1.02], bebas: ['Bebas', 400, 1.12], clean: ['Instrument', 700, .84], easy: ['Lexend', 600, .8], mono: ['Mono', 700, .7], ...ADD.font };
 const FILL = { solid: 'Plain', fade: 'Two colours', glow: 'Glow', outline: 'Outline', ink: 'Ink shadow' };
-const PLATE = { none: 'None', eyes: 'Eyes', crows: 'Crow moon', feathers: 'Feathers', thorns: 'Thorns', brush: 'Brush' };
-const DECO = { none: 'None', ring: 'Ring', eyes: 'Eyes', feathers: 'Feathers', thorns: 'Thorns', eclipse: 'Eclipse' };
-const FRAME = { inked: 'Inked eyes', simple: 'Simple eyes', feathers: 'Feathers', thorns: 'Thorns', none: 'None' };
-const EFFECT = { none: 'None', crows: 'Crows', feathers: 'Feathers', embers: 'Embers', rain: 'Rain', petals: 'Petals', snow: 'Snow' };
+const PLATE = { none: 'None', eyes: 'Eyes', crows: 'Crow moon', feathers: 'Feathers', thorns: 'Thorns', brush: 'Brush', ...names(ADD.plate) };
+const DECO = { none: 'None', ring: 'Ring', eyes: 'Eyes', feathers: 'Feathers', thorns: 'Thorns', eclipse: 'Eclipse', ...names(ADD.deco) };
+const FRAME = { inked: 'Inked eyes', simple: 'Simple eyes', feathers: 'Feathers', thorns: 'Thorns', none: 'None', ...names(ADD.frame) };
+const EFFECT = { none: 'None', crows: 'Crows', feathers: 'Feathers', embers: 'Embers', rain: 'Rain', petals: 'Petals', snow: 'Snow', ...names(ADD.effect) };
 const THEMES = { look: ['Match the look', null, null], blood: ['Smoke', '#5d5759', '#3a0309'], crimson: ['Crimson night', '#0f1030', '#d3121f'], violet: ['Nightshade', '#1a0b2e', '#7a35c9'], ember: ['Ember', '#1a0608', '#d9531e'], bone: ['Bone', '#efe7df', '#b9aca2'] };
 
 // The round picture. It can sit anywhere in its circle and be zoomed; left edge = px * (circle - zoomed width), so the two never leave a gap.
@@ -26,6 +26,7 @@ function bramble(pts, r, col) { let d = `M${pts[0]}`, t = ''; for (let i = 1; i 
 
 const defs = id => `<defs><clipPath id="${id}s"><path d="${SCLERA}"/></clipPath><pattern id="${id}d" width="2.300" height="2.300" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><circle cx="1.150" cy="1.150" r=".72" fill="#1a1415"/></pattern></defs>`;
 function plateArt(kind) {
+  if (ADD.plate[kind]) { const e = ADD.plate[kind].draw(lookOn()); e.classList.add('plate'); return e; }
   const r = seeded(77 + kind.length * 31), id = 'p' + Math.random().toString(36).slice(2, 8); let g = '';
   if (kind === 'eyes') { let m = ''; for (let i = 0; i < 120; i++) { const x = 90 + Math.pow(r(), .6) * 210; m += `<path d="M${x.toFixed(0)} ${(r() * 96).toFixed(0)}q${(6 + r() * 9).toFixed(0)} -3 ${(12 + r() * 18).toFixed(0)} ${(r() * 6 - 3).toFixed(0)}" stroke-width="${(.4 + r()).toFixed(1)}" opacity="${(.15 + r() * .4).toFixed(2)}"/>`; } g = `<path d="M118 0L96 14L112 26L88 40L110 54L92 70L116 82L104 96H300V0Z" fill="#070304"/><g fill="none" stroke="#efe8e4">${m}</g>` + [[248, 48, 1.06, -8, 1], [196, 24, .54, 12], [190, 72, .5, -14], [288, 18, .5, 16], [286, 80, .56, -10], [228, 84, .4, 6]].map(([x, y, s, a, l]) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${s})"><g class="lid">${inkEye(id, !!l, r)}</g></g>`).join(''); }
   else if (kind === 'crows') g = `<circle cx="250" cy="48" r="40" fill="var(--accent)"/>${bird(250, 54, .52, -14)}${bird(160, 28, .24, -22)}${bird(176, 72, .19, -8)}${bird(282, 20, .2, -30, 1)}${bird(136, 58, .14, -14)}`;
@@ -35,6 +36,7 @@ function plateArt(kind) {
   return kind === 'none' ? null : svgOf(300, 96, defs(id) + g, 'plate');
 }
 function decoArt(kind) {
+  if (ADD.deco[kind]) { const e = ADD.deco[kind].draw(lookOn()); e.classList.add('deco'); return e; }
   const r = seeded(913), id = 'a' + Math.random().toString(36).slice(2, 8), P = (a, d) => [65 + Math.cos(a) * d, 65 + Math.sin(a) * d]; let g = '';
   if (kind === 'ring') g = '<circle cx="65" cy="65" r="44.500" fill="none" stroke="#070304" stroke-width="7"/><circle cx="65" cy="65" r="44.500" fill="none" stroke="var(--accent)" stroke-width="3"/>';
   else if (kind === 'eyes') { let d = ''; for (let i = 0; i <= 60; i++) { const [x, y] = P(i / 60 * 6.283, 55 + r() * 7); d += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; } g = `<path d="${d}ZM65 26A39 39 0 1 0 65 104A39 39 0 1 0 65 26Z" fill="#070304" fill-rule="evenodd"/>`; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 - 1.57, [x, y] = P(a, 49); g += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(a * 57.3 + 90).toFixed(0)}) scale(${i ? .34 : .5})"><g class="lid">${inkEye(id, i === 0, r)}</g></g>`; } }
@@ -44,6 +46,7 @@ function decoArt(kind) {
   return kind === 'none' ? null : svgOf(130, 130, defs(id) + g, 'deco' + (kind === 'eclipse' ? ' under' : ''));
 }
 function edgeArt(kind, w, ht, flip) {
+  if (ADD.frame[kind]) { const e = ADD.frame[kind].draw(w, ht, { flip: !!flip, band: false, look: lookOn() }); if (e) e.classList.add('ink'); return e; }
   if (kind === 'inked' || kind === 'simple') return inkBand(w, ht, flip ? 90210 : 4711, flip ? 13 : 15, flip, kind);
   const r = seeded(flip ? 555 : 222), y = v => flip ? ht - v : v; let g = '';
   if (kind === 'feathers') { for (const [n, base, s] of [[21, .50, 1.35], [24, .62, 1.05]]) for (let i = 0; i <= n; i++) { const x = i / n * w; g += quill(x, y(ht * (base - Math.sin(i / n * Math.PI) * .14)), (flip ? 180 : 0) + (i / n - .5) * 84 + (r() - .5) * 20, s * (.8 + r() * .35), r() > .9); } }
@@ -55,13 +58,13 @@ const lum = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 
 // Dresses the card's own box: colours, banner, edges and whatever drifts across it. Pieces are kept and only redrawn when they change.
 class Card {
   constructor(el) { this.el = el; this.k = {}; this.fx = h('canvas', { class: 'cfx' }); this.air = new Weather(this.fx); }
-  keep(name, key, make) { const s = this.k[name]; if (s && s.key === key) return s.v; const v = make(); this.k[name] = { key, v }; return v; }
+  keep(name, key, make) { key += '|' + st.cfg.look; const s = this.k[name]; if (s && s.key === key) return s.v; const v = make(); this.k[name] = { key, v }; return v; }
   dress() {
     const c = me(), s = this.el.style, own = c.c1 && c.c2, a = this.keep('a', c.frame, () => { const e = edgeArt(c.frame, 332, 98, false); if (e) e.classList.add('a'); return e; }), z = this.keep('z', c.frame, () => { const e = edgeArt(c.frame, 332, 84, true); if (e) e.classList.add('z'); return e; });
-    this.el.classList.toggle('plain', c.frame === 'none'); this.el.classList.toggle('own', !!own); this.el.classList.toggle('bannered', !!c.banner);
+    this.el.classList.toggle('plain', c.frame === 'none'); this.el.classList.toggle('own', !!own); this.el.classList.toggle('bannered', !!(c.banner || ADD.banner[c.bannerArt]));
     if (own) { s.setProperty('--c1', c.c1); s.setProperty('--c2', c.c2); this.el.classList.toggle('lite', (lum(c.c1) + lum(c.c2)) / 2 > .58); const dark = (lum(c.c1) + lum(c.c2)) / 2 > .58; for (const [k, v] of Object.entries(dark ? { ink: '#1d1416', ink2: 'rgba(29,20,22,.74)', line: 'rgba(29,20,22,.18)', fill: 'rgba(29,20,22,.09)', fill2: 'rgba(29,20,22,.17)' } : { ink: '#fff', ink2: 'rgba(255,255,255,.76)', line: 'rgba(255,255,255,.14)', fill: 'rgba(12,4,6,.30)', fill2: 'rgba(255,255,255,.17)' })) s.setProperty('--' + k, v); } else this.el.classList.remove('lite'); if (!own) for (const k of ['c1', 'c2', 'ink', 'ink2', 'line', 'fill', 'fill2']) s.removeProperty('--' + k);
-    if (this.kind !== c.effect) { this.kind = c.effect; this.air.set(c.effect === 'none' ? '' : c.effect, 300, 560, c.effect === 'rain' ? 34 : c.effect === 'crows' ? 6 : c.effect === 'feathers' ? 13 : 22); }
-    const banner = c.banner ? h('div', { class: 'ban', style: `background-image:url("${url(c.banner)}")` }) : null;
+    if (this.kind !== c.effect) { this.kind = c.effect; this.air.set(c.effect === 'none' ? '' : c.effect, 300, 560, c.effect === 'rain' ? 34 : c.effect === 'crows' ? 6 : c.effect === 'feathers' ? 13 : (ADD.effect[c.effect] || {}).n || 22); }
+    const drawn = ADD.banner[c.bannerArt], banner = drawn ? this.keep('b', c.bannerArt, () => h('div', { class: 'ban' }, drawn.draw(lookOn()))) : c.banner ? h('div', { class: 'ban', style: `background-image:url("${url(c.banner)}")` }) : null;
     return { c, back: [banner, c.effect === 'none' ? null : this.fx], edges: [a, z] };
   }
   who() {
