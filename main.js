@@ -17,7 +17,7 @@ process.on('uncaughtException', fault); process.on('unhandledRejection', fault);
 const file = () => path.join(app.getPath('userData'), 'vigil.json');
 const defaults = () => ({
   welcomed: true, look: 'omen', photo: null, fx: true, glass: 'smoked', eyes: 'inked', font: 'standard', units: 24,
-  taskbar: true, pinned: false, me: { name: os.userInfo().username || 'You', line: 'Watching everything', picture: null }, islandTuck: true, dockShow: 'near', guides: true, sound: { style: 'wave', at: 'bottom', size: 'mid', color: null, pill: true }, login: true, winkey: true, browserMusic: false, peeks: true, quietApps: [],
+  taskbar: true, pinned: false, me: { name: os.userInfo().username || 'You', line: 'Watching everything', picture: null }, islandTuck: true, dockShow: 'near', guides: true, sound: { style: 'wave', at: 'bottom', size: 'mid', color: null, pill: true }, login: true, winkey: true, gamekey: true, browserMusic: false, peeks: true, quietApps: [],
   pet: { on: true, name: 'Soot', coat: 'ink' }, city: { name: 'Johannesburg', lat: -26.2, lon: 28.04 },
   widgets: [
     { id: 'w1', type: 'profile', side: 'l', x: 48, y: 64 }, { id: 'w2', type: 'habits', side: 'l', x: 48, y: 606 }, { id: 'w3', type: 'weather', side: 'l', x: 48, y: 776 },
@@ -33,7 +33,7 @@ const load = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(file(), 'u
 const write = () => { clearTimeout(saveTimer); saveTimer = null; fs.mkdirSync(path.dirname(file()), { recursive: true }); const t = file() + '.new'; fs.writeFileSync(t, JSON.stringify(S)); fs.renameSync(t, file()); };
 const save = () => { if (!saveTimer) saveTimer = setTimeout(write, 400); };
 
-const live = { demo: DEMO, media: null, lyrics: [], messages: [], call: null, audio: null, windows: [], dock: [], stats: null, clips: [], shelf: [], weather: null, front: {}, quiet: false, timer: null, status: {}, discord: { state: 'off' }, peek: null, desk: true, warm: false, edit: false, recording: false, micApps: [], friends: 0, claude: { open: false, tasks: [], news: [] } };
+const live = { demo: DEMO, media: null, lyrics: [], messages: [], call: null, audio: null, windows: [], dock: [], stats: null, clips: [], shelf: [], weather: null, front: {}, quiet: false, timer: null, status: {}, discord: { state: 'off' }, peek: null, start: false, desk: true, warm: false, edit: false, recording: false, micApps: [], friends: 0, claude: { open: false, tasks: [], news: [] } };
 const wins = {};
 const all = () => Object.values(wins).filter(w => w && !w.isDestroyed());
 const push = p => { for (const w of all()) w.webContents.send('state', p); };
@@ -68,7 +68,7 @@ function start() {
   const over = { transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, skipTaskbar: true, alwaysOnTop: true };
   open('desktop', { focusable: false, thickFrame: false, roundedCorners: false, hasShadow: false, skipTaskbar: true, resizable: false, movable: false, enableLargerThanScreen: true, backgroundColor: '#101018' });
   open('island', over); open('dock', { ...over, focusable: false });
-  open('start', { ...over, focusable: true }); wins.start.setAlwaysOnTop(true, 'pop-up-menu'); wins.start.on('blur', () => { shutAt = Date.now(); wins.start.hide(); });
+  open('start', { ...over, focusable: true }); wins.start.setAlwaysOnTop(true, 'pop-up-menu'); wins.start.on('blur', () => { shutAt = Date.now(); wins.start.hide(); }); wins.start.on('hide', () => { game = null; set({ start: false }); });
   layout(); system(); hear(); fitWall();
   for (const n of ['island', 'dock']) { wins[n].setAlwaysOnTop(true, 'pop-up-menu'); wins[n].setIgnoreMouseEvents(true); }
   for (const n of ['desktop', 'island', 'dock']) wins[n].once('ready-to-show', () => { if (live.desk || n === 'island') wins[n].showInactive(); if (n === 'desktop') pin(); });
@@ -77,15 +77,19 @@ function start() {
   if (S.taskbar) ask('taskbar', { hide: true }).catch(() => {});
 }
 // Vigil's own Start: apps, files and power, over the dock.
-let shutAt = 0;
+// Over a full-screen game it brings the dock with it. Closing it hands the keyboard back to the game, and Vigil goes quiet again.
+// A hidden window keeps the keyboard until something else takes it, so Start lets go first.
+let shutAt = 0, game = null;
+function shutStart(back) { const g = game; if (back) wins.start.blur(); wins.start.hide(); if (back && g) ask('window.back', { hwnd: g }).catch(() => {}); }
 function startMenu() {
-  if (live.quiet || !live.desk) return;
-  const w = wins.start; if (!w) return; if (w.isVisible()) return w.hide(); if (Date.now() - shutAt < 250) return;
+  if (!live.desk || live.quiet && !S.gamekey) return;
+  const w = wins.start; if (!w) return; if (w.isVisible()) return shutStart(true); if (Date.now() - shutAt < 250) return;
+  game = live.quiet ? live.front.hwnd : null;
   const b = screen.getPrimaryDisplay().bounds; w.setBounds({ x: b.x + Math.round((b.width - 780) / 2), y: b.y + Math.max(0, b.height - 96 - 740), width: 780, height: 740 });
-  w.webContents.send('state', { opened: Date.now() }); w.show(); w.focus(); if (WIN) ask('window.show', { hwnd: hwnd(w) }).catch(() => {});
+  w.webContents.send('state', { opened: Date.now() }); w.show(); w.focus(); set({ start: true }); quiet(false); if (WIN) ask('window.show', { hwnd: hwnd(w) }).catch(() => {});
 }
 const system = () => {
-  ask('winkey', { on: S.winkey && live.desk }).catch(() => {}); ask('browsers', { on: S.browserMusic }).catch(() => {});
+  ask('winkey', { on: S.winkey && live.desk, games: S.gamekey }).catch(() => {}); ask('browsers', { on: S.browserMusic }).catch(() => {});
   if (WIN && app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!S.login });
 };
 function studio(page = 'looks') {
@@ -188,7 +192,7 @@ function timer(a, mins) {
 }
 let nudged = 0;
 function onFront(f) {
-  set({ front: f }); quiet(!!f.full); readChat(f);
+  set({ front: f }); quiet(!!f.full && !live.start); readChat(f);
   const t = live.timer;
   if (t && t.mode === 'focus' && t.running && !f.mine && !f.shell) {
     const hit = L.distracting(f.title, S.blocklist);
@@ -244,7 +248,7 @@ const launch = id => /^[a-z]:\\|^\\\\/i.test(id) ? shell.openPath(id) : require(
 const pickImages = async (many, video) => { const r = await dialog.showOpenDialog(wins.studio && !wins.studio.isDestroyed() ? wins.studio : null, { properties: ['openFile', ...(many ? ['multiSelections'] : [])], filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', ...(video ? ['mp4', 'webm'] : [])] }] }); return r.canceled ? [] : r.filePaths; };
 const actions = {
   zone: (n, z) => { if (zones[n]) zones[n] = z; },
-  cfg: p => { const ok = Object.keys(defaults()); cfg(Object.fromEntries(Object.entries(p).filter(([k]) => ok.includes(k)))); if ('pins' in p) redock(); if ('sound' in p || 'widgets' in p) hear(); if ('city' in p) refreshWeather(); if ('photo' in p) fitWall(); if ('taskbar' in p) { setTimeout(layout, 700); ask('taskbar', { hide: !!p.taskbar }).then(layout).catch(() => {}); trayMenu(); } if (['login', 'winkey', 'browserMusic'].some(k => k in p)) system(); },
+  cfg: p => { const ok = Object.keys(defaults()); cfg(Object.fromEntries(Object.entries(p).filter(([k]) => ok.includes(k)))); if ('pins' in p) redock(); if ('sound' in p || 'widgets' in p) hear(); if ('city' in p) refreshWeather(); if ('photo' in p) fitWall(); if ('taskbar' in p) { setTimeout(layout, 700); ask('taskbar', { hide: !!p.taskbar }).then(layout).catch(() => {}); trayMenu(); } if (['login', 'winkey', 'gamekey', 'browserMusic'].some(k => k in p)) system(); },
   studio, edit: on => { set({ edit: on }); }, tab: t => { set({ tab: { name: t, key: Date.now() } }); wins.island.focus(); },
   media: (a, pos) => { if (DEMO) { if (a === 'toggle') set({ media: { ...live.media, playing: !live.media.playing, pos: live.media.pos, at: Date.now() } }); return; } return ask('media', { a, pos }); },
   volume: v => ask('volume', { v }), mute: on => ask('mute', { on }), appVolume: (a, v) => ask('app.volume', { app: a, v }), watchAudio: on => ask('audio.watch', { on }),
@@ -295,7 +299,7 @@ const actions = {
     const all = app.getAppMetrics(), mb = f => Math.round(all.filter(f).reduce((a, p) => a + (p.memory.privateBytes || p.memory.workingSetSize), 0) / 1024), own = live.stats || {};
     return { mb: mb(() => true) + (own.mb || 0), graphics: mb(p => p.type === 'GPU'), pages: mb(p => p.type === 'Tab'), helper: own.mb || 0, cpu: Math.round((all.reduce((a, p) => a + p.cpu.percentCPUUsage, 0) + (own.load || 0)) * 10) / 10, parts: all.length + (bridge ? 1 : 0) };
   },
-  openMusic: () => shell.openExternal('spotify:'), startMenu, hideStart: () => wins.start.hide(),
+  openMusic: () => shell.openExternal('spotify:'), startMenu, hideStart: back => shutStart(back === true),
   power: k => { if (!WIN) return; const c = { lock: ['rundll32.exe', ['user32.dll,LockWorkStation']], sleep: ['rundll32.exe', ['powrprof.dll,SetSuspendState', '0,1,0']], restart: ['shutdown.exe', ['/r', '/t', '0']], off: ['shutdown.exe', ['/s', '/t', '0']] }[k]; if (c) require('child_process').spawn(c[0], c[1], { detached: true, stdio: 'ignore' }).unref(); },
   recorded: async buf => { const f = path.join(app.getPath('videos'), `Vigil ${L.dayKey()} ${new Date().toTimeString().slice(0, 8).replace(/:/g, '.')}.webm`); await fs.promises.writeFile(f, Buffer.from(buf)); await actions.shelfAdd([f]); peek({ kind: 'note', icon: 'video', title: 'Recording saved', text: 'It is on your shelf and in Videos.' }); },
   recording: on => set({ recording: on }), quit: () => app.quit(),
@@ -330,7 +334,7 @@ app.whenReady().then(() => {
   } else demo.run({ S, set, live, setVoice: v => { voice = v; onCall(); }, notify: onNotifications, media: onMedia, redock, cfg, heard });
   start(); redock(); setTimeout(() => takePins().catch(() => {}), 2500); refreshWeather(); setInterval(refreshWeather, 20 * 60000); setInterval(pointer, 50); setInterval(onCall, 5000); if (DEMO) tasks = demo.tasks; readTasks(); setInterval(readTasks, 60000);
   try { tray = new Tray(path.join(__dirname, 'assets', 'tray.png')); tray.setToolTip('Vigil'); tray.on('click', () => studio()); trayMenu(); } catch {}
-  globalShortcut.register('Control+Alt+Space', () => { if (!live.quiet) startMenu(); });
+  globalShortcut.register('Control+Alt+Space', startMenu);
   globalShortcut.register('Control+Alt+S', () => studio());
   globalShortcut.register('Control+Alt+D', () => actions.desk(!live.desk));
 });
