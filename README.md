@@ -15,7 +15,7 @@ A dark front page for Windows 10 and 11. It replaces the desktop, the taskbar an
 ## What it does
 
 - **Desktop:** four inked looks and ten calmer places, or your own picture or video. Widgets for Discord, Claude, music, clock, weather, habits, tasks, notes, countdown, water, moon, photos and PC health, each with an on/off switch.
-- **Your card:** a profile card you can dress up: profile picture (pick, paste or drop one, then zoom and position it), name style, theme colours, banner, picture decoration, nameplate, frame and a drifting effect.
+- **Your card:** a profile card you can dress up: profile picture (pick, paste or drop one, then zoom and position it), name style, theme colours, banner, a GIF search for both, picture decoration, nameplate, frame and a drifting effect.
 - **Sound wave:** follows whatever your speakers are playing, along any edge of the screen or as a widget, in seven styles. The sound is measured and thrown away, never recorded.
 - **Top bar:** move the mouse to the top of the screen for music with synced words, messages, calls, a volume for every app, a focus timer, tasks, the last 24 things you copied, a shelf for files, and screen recording.
 - **Dock and Start:** your taskbar pins, open windows, real app icons, and a Start menu on the Windows key.
@@ -41,13 +41,14 @@ Shortcuts: the Windows key or Ctrl Alt Space opens Start, Ctrl Alt S opens setti
 - **WhatsApp, Discord and Telegram messages** come from Windows notifications. Leave notifications on in each app. Turn on Do not disturb in Windows if you don't want to see both copies.
 - **Music** follows Spotify and other players through Windows. No sign-in.
 - **Discord call details** need your own free Discord application, because Discord only allows this for an app's owner and testers. Settings, Messages and calls walks through it. The secret is encrypted by Windows and stays on your PC.
+- **GIF search** for your profile picture and banner uses KLIPY and needs your own free key. Press GIF on the Your card page and it walks you through it. The key is encrypted by Windows and stays on your PC.
 - **Claude schedules** are read from `Downloads/Vigil/claude-tasks.json`:
 
       { "tasks": [ { "name": "Morning brief", "cron": "CRON_TZ=Europe/London 0 7 * * *" }, { "name": "One time", "at": "2027-02-01T09:00:00Z" } ] }
 
 ## What leaves your PC
 
-The song title goes to LRCLIB for its words, your chosen city goes to Open-Meteo for the weather, and Discord sign-in goes to Discord. Vigil sends nothing else anywhere. Messages and copied text are kept in memory only.
+The song title goes to LRCLIB for its words, your chosen city goes to Open-Meteo for the weather, and Discord sign-in goes to Discord. If you turn on GIF search, the words you type go to KLIPY, and a GIF you pick plays from there each time Vigil opens. Vigil sends nothing else anywhere. Messages and copied text are kept in memory only.
 
 ## How it fits together
 
@@ -56,6 +57,7 @@ The song title goes to LRCLIB for its words, your chosen city goes to Open-Meteo
 | `main.js` | windows and state |
 | `native/Bridge.cs` | talks to Windows: music, notifications, volume, windows, icons, the Windows key, the taskbar |
 | `lib/discord.js` | talks to the Discord app over its local pipe |
+| `lib/gifs.js` | searches KLIPY for GIFs |
 | `lib/logic.js` | the rules, with tests |
 | `ui/` | everything you see |
 
