@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>Vigil Start</title><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: blob: https://cdn.discordapp.com; media-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self' file:">
+<link rel="stylesheet" href="shared.css"><style>
+#box { position: absolute; inset: 62px 30px 8px; border-radius: 7px; background: var(--cel), var(--solid); box-shadow: var(--drop); padding: 30px 22px 14px; display: flex; flex-direction: column; gap: 14px; }
+#ink { position: absolute; top: 0; left: 0; z-index: 2; } .field { min-height: 44px; font-size: 16px; flex: none; }
+.grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; } .a { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 11px 5px 9px; border-radius: 8px; font-size: 13px; font-weight: 600; min-width: 0; } .a:hover, .a:focus-visible, .li:hover, .li.sel { background: var(--fill2); } .a span.n { max-width: 100%; }
+.li { display: flex; align-items: center; gap: 12px; min-height: 42px; width: 100%; padding: 0 10px; border-radius: 8px; text-align: left; } h2 { font: 650 14px var(--head); margin: 4px 4px 2px; } .foot { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding-top: 12px; flex: none; } .foot .nm { font: 600 24px var(--show); color: var(--accent); } #body { flex: 1; min-height: 0; }
+</style><div id="ink"></div><div id="box"><input class="field" id="q" placeholder="Find an app or a file" aria-label="Find an app or a file"><div id="body" class="scroll"></div><div class="foot" id="foot"></div></div>
+<script src="icons.js"></script><script src="scenes.js"></script><script src="shared.js"></script><script src="start.js"></script>

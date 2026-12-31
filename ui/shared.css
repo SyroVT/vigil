@@ -1,0 +1,37 @@
+@font-face { font-family: Grenze; src: url(../assets/fonts/grenze.woff2); font-weight: 400 800; }
+@font-face { font-family: Instrument; src: url(../assets/fonts/instrument.woff2); font-weight: 400 700; }
+@font-face { font-family: Lexend; src: url(../assets/fonts/lexend.woff2); font-weight: 100 900; }
+:root { --tint: #141a3a; --accent: #f0b46a; --ink: #fff; --ink2: rgba(255,255,255,.72); --line: rgba(255,255,255,.13); --fill: rgba(255,255,255,.09); --fill2: rgba(255,255,255,.17); --onaccent: #1a130a; --body: Instrument; --head: Instrument; --show: Grenze; --smoke: transparent; --glass: color-mix(in srgb, var(--tint) 58%, transparent); --blur: 22px; --solid: color-mix(in srgb, var(--tint) 96%, transparent); }
+:root.dark-ink { --ink: #2a2118; --ink2: rgba(42,33,24,.74); --line: rgba(42,33,24,.15); --fill: rgba(42,33,24,.07); --fill2: rgba(42,33,24,.14); --onaccent: #fff; }
+:root.clear { --glass: color-mix(in srgb, var(--tint) 26%, transparent); --blur: 7px; }
+:root.smoked { --glass: color-mix(in srgb, color-mix(in srgb, var(--tint) 45%, #000) 74%, transparent); --blur: 16px; }
+:root.dark-ink.smoked { --glass: color-mix(in srgb, var(--tint) 86%, transparent); }
+:root.solid { --glass: var(--tint); --blur: 0px; }
+:root.easy { --body: Lexend; --head: Lexend; --show: Lexend; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: transparent; }
+body { font: 500 14px/1.4 var(--body), sans-serif; color: var(--ink); user-select: none; -webkit-font-smoothing: antialiased; cursor: default; }
+button, input, textarea, select { font: inherit; color: inherit; border: 0; background: none; padding: 0; }
+button { cursor: default; } button:disabled { opacity: .4; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input, textarea { user-select: text; outline-offset: 0; }
+.ic { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
+.b { min-height: 32px; min-width: 32px; padding: 0 12px; border-radius: 10px; background: var(--fill); display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-weight: 600; white-space: nowrap; transition: background .15s; }
+.b:hover { background: var(--fill2); } .b.i { padding: 0; } .b.on, .b.go { background: var(--accent); color: var(--onaccent); } .b.end { background: #d8402f; color: #fff; } .b.end:hover { background: #ea5240; }
+.row { display: flex; align-items: center; gap: 10px; } .grow { flex: 1; min-width: 0; } .cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dim { color: var(--ink2); } .sm { font-size: 13px; } .h { font-family: var(--head); font-weight: 650; letter-spacing: -.01em; }
+.blocks { display: grid; gap: 3px; } .blocks svg { width: 100%; display: block; }
+.blk { overflow: visible; display: block; } .blk .o { opacity: 0; transform: scaleY(.1); transform-origin: 50% 50%; transition: transform .22s cubic-bezier(.3,1.5,.5,1), opacity .12s; } .blk .c { stroke: var(--ink2); transition: opacity .15s; } .blk.lit .o { opacity: 1; transform: none; } .blk.lit .c { opacity: 0; } .blk .iris { fill: var(--accent); }
+.tick { height: 11px; border-radius: 1px; background: var(--fill2); transform: skewX(-16deg); } .tick.lit { background: var(--accent); }
+.ink { position: absolute; overflow: visible; pointer-events: none; } .ink .gaze { transform: translate(var(--lx, 0px), var(--ly, 0px)); transition: transform .18s; } .ink .lid { animation: lid 7s infinite; transform-box: fill-box; transform-origin: 50% 50%; } @keyframes lid { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.06); } }
+.show { font-family: var(--show); font-weight: 600; }
+.scroll { overflow-y: auto; } .scroll::-webkit-scrollbar { width: 8px; height: 8px; } .scroll::-webkit-scrollbar-thumb { background: var(--fill2); border-radius: 9px; }
+input[type=range] { -webkit-appearance: none; height: 26px; flex: 1; min-width: 60px; background: transparent; }
+input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 5px; background: linear-gradient(90deg, var(--accent) var(--v, 50%), var(--fill2) var(--v, 50%)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -4px; border-radius: 6px; background: var(--ink); }
+.field { background: var(--fill); border-radius: 10px; min-height: 36px; padding: 0 12px; width: 100%; } .field::placeholder, textarea::placeholder { color: var(--ink2); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* Flat colour, one hard-edged shadow shape, a heavy black outline and an offset block of ink. The same hand as the artwork. */
+:root { --k: #070305; --cel: linear-gradient(118deg, var(--smoke) 0 41%, transparent 41.2%); --drop: 0 0 0 2.5px var(--k), 6px 7px 0 0 rgba(7,3,5,.78); }
+.b { border-radius: 6px; } .cnt { background: var(--accent); color: var(--onaccent); border-radius: 5px; font: 700 12.5px/19px var(--body); padding: 0 7px; flex: none; }
+:root.flat { --glass: color-mix(in srgb, var(--tint) 93%, transparent); } :root.flat .w { backdrop-filter: none; }

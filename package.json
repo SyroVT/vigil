@@ -1,0 +1,26 @@
+{
+  "name": "vigil",
+  "productName": "Vigil",
+  "version": "1.0.0",
+  "description": "A dark front page for Windows: desktop, dock, Start, music, messages, calls and a crow.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "demo": "electron . --demo",
+    "test": "node --test test/*.test.js",
+    "bridge": "bash build/bridge.sh",
+    "package": "node build/package.js"
+  },
+  "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^6.0.3",
+    "@fontsource-variable/instrument-sans": "^6.0.1",
+    "@fontsource-variable/lexend": "^6.0.2",
+    "@fontsource/grenze": "^6.0.2",
+    "electron": "^45.8.3",
+    "lucide-static": "^1.98.0",
+    "pe-library": "^2.0.3",
+    "resedit": "^3.1.1"
+  },
+  "license": "MIT",
+  "repository": "github:SyroVT/vigil"
+}

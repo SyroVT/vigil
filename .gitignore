@@ -1,0 +1,5 @@
+node_modules/
+dist/
+personal.json
+*.damaged
+mono_crash*
