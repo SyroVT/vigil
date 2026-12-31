@@ -30,6 +30,7 @@ input, textarea { user-select: text; outline-offset: 0; }
 .blk { overflow: visible; display: block; } .blk .o { opacity: 0; transform: scaleY(.1); transform-origin: 50% 50%; transition: transform .22s cubic-bezier(.3,1.5,.5,1), opacity .12s; } .blk .c { stroke: var(--ink2); transition: opacity .15s; } .blk.lit .o { opacity: 1; transform: none; } .blk.lit .c { opacity: 0; } .blk .iris { fill: var(--accent); }
 .tick { height: 11px; border-radius: 1px; background: var(--fill2); transform: skewX(-16deg); } .tick.lit { background: var(--accent); }
 .ink { position: absolute; overflow: visible; pointer-events: none; } .ink .gaze { transform: translate(var(--lx, 0px), var(--ly, 0px)); transition: transform .18s; } .ink .lid { transform-box: fill-box; transform-origin: 50% 55%; transition: transform .09s; } .ink .lid.blink { transform: scaleY(.07); }
+.dg { font-style: normal; display: inline-block; width: var(--dg, auto); text-align: center; }
 .show { font-family: var(--show); font-weight: 600; }
 .scroll { overflow-y: auto; } .scroll::-webkit-scrollbar { width: 8px; height: 8px; } .scroll::-webkit-scrollbar-thumb { background: var(--fill2); border-radius: 9px; }
 input[type=range] { -webkit-appearance: none; height: 26px; flex: 1; min-width: 60px; background: transparent; }

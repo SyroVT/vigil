@@ -54,10 +54,26 @@ function inkEye(uid, lead, r) {
 setInterval(() => { if (!st || st.quiet || document.hidden) return; const l = document.querySelectorAll('.ink .lid'); if (!l.length) return; const e = l[Math.random() * l.length | 0]; e.classList.add('blink'); setTimeout(() => e.classList.remove('blink'), 170); }, 1400);
 addEventListener('pointermove', e => { const r = document.documentElement; r.style.setProperty('--lx', (e.clientX / innerWidth - .5) * 9 + 'px'); r.style.setProperty('--ly', (e.clientY / innerHeight - .5) * 6 + 'px'); });
 
+/* Every font ships with Vigil under the SIL Open Font License. Each: name, file, weights, size on the clock, size as text, widest digit.
+   Clock faces are scaled so 00:00 always fits where Grenze did. The widest digit is only for faces whose digits differ in width, so a running timer stays still. */
+const FONTS = {
+  cinzel: ['Cinzel', 'cinzel', '400 700', 85, 0, .63], pirata: ['Pirata One', 'pirata', '400 700', 80, 0, .43], metal: ['Metal Mania', 'metal', '400 700', 84, 0, .51], bebas: ['Bebas Neue', 'bebas', '400 700', 92],
+  oswald: ['Oswald', 'oswald', '200 700', 80, 0, .54], rajdhani: ['Rajdhani', 'rajdhani', '400 700', 97, 0, .53], orbitron: ['Orbitron', 'orbitron', '400 900', 67, 0, .83], audiowide: ['Audiowide', 'audiowide', '400 700', 61, 0, .93],
+  vt323: ['VT323', 'vt323', '400 700', 118], arcade: ['Press Start 2P', 'press-start-2p', '400 700', 48], mono: ['Space Mono', 'monob', '400 700', 78], playfair: ['Playfair Display', 'playfair-display', '400 900', 86, 0, .63],
+  caveat: ['Caveat', 'caveat', '400 700', 115, 0, .46], comfortaa: ['Comfortaa', 'comfortaa', '300 700', 79, 98, .65], grotesk: ['Space Grotesk', 'space-grotesk', '300 700', 83, 100], montserrat: ['Montserrat', 'montserrat', '100 900', 81, 94],
+  inter: ['Inter', 'inter', '100 900', 80, 97], nunito: ['Nunito', 'nunito', '200 1000', 88, 102], serif: ['Source Serif', 'source-serif-4', '200 900', 92, 103], jetbrains: ['JetBrains Mono', 'jetbrains-mono', '100 800', 80, 90],
+};
+const TEXTFONTS = Object.keys(FONTS).filter(k => FONTS[k][4]), pickFont = (k, list) => list.includes(k) ? k : null;
+{ const s = document.createElement('style'), f = (n, [, file, w], size) => `@font-face{font-family:"${n}";src:url(../assets/fonts/${file}.woff2);font-weight:${w};size-adjust:${size}%}`;
+  s.textContent = Object.entries(FONTS).map(([k, v]) => f(`Clock ${k}`, v, v[3]) + (v[4] ? f(`Text ${k}`, v, v[4]) : '')).join(''); document.head.append(s); }
+const digits = v => [...v].map(c => /\d/.test(c) ? h('i', { class: 'dg' }, c) : c);
+
 function dress() {
   const k = LOOKS[st.cfg.look] || LOOKS.omen, r = document.documentElement;
   r.style.setProperty('--tint', k.tint); r.style.setProperty('--accent', k.accent); r.style.setProperty('--smoke', k.smoke || 'transparent');
-  r.className = [k.ink === 'dark' ? 'dark-ink' : '', st.cfg.glass, st.cfg.font === 'easy' ? 'easy' : '', k.dark ? 'flat' : ''].join(' ').trim();
+  const text = pickFont(st.cfg.font, TEXTFONTS), clock = pickFont(st.cfg.clockFont, Object.keys(FONTS)), easy = st.cfg.font === 'easy', put = (n, v) => v ? r.style.setProperty(n, v) : r.style.removeProperty(n);
+  put('--body', text && `"Text ${text}", Instrument`); put('--head', text && `"Text ${text}", Instrument`); put('--show', clock && `"Clock ${clock}", Grenze`); put('--dg', clock && FONTS[clock][5] && (FONTS[clock][5] * FONTS[clock][3] / 100).toFixed(3) + 'em');
+  r.className = [k.ink === 'dark' ? 'dark-ink' : '', st.cfg.glass, easy ? 'easy' : '', clock ? 'faced' : '', k.dark ? 'flat' : ''].join(' ').trim();
 }
 const watch = (keys, f) => { subs.push([keys, f]); };
 async function boot(start) {
