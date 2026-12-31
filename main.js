@@ -1,7 +1,7 @@
 'use strict';
 const { app, BrowserWindow, screen, ipcMain, globalShortcut, Tray, Menu, nativeImage, clipboard, ClipboardItem, shell, dialog, safeStorage, session, desktopCapturer } = require('electron');
 const fs = require('fs'), path = require('path'), os = require('os');
-const L = require('./lib/logic'), web = require('./lib/web'), { Bridge } = require('./lib/bridge'), { Discord } = require('./lib/discord');
+const L = require('./lib/logic'), web = require('./lib/web'), { Bridge } = require('./lib/bridge'), { Discord } = require('./lib/discord'), { Updater, PAGE } = require('./lib/update');
 const DEMO = process.argv.includes('--demo') || process.platform !== 'win32', WIN = process.platform === 'win32';
 // All of Vigil's windows are its own pages, so they can share one process instead of taking one each.
 app.commandLine.appendSwitch('process-per-site'); app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess');
@@ -17,7 +17,7 @@ process.on('uncaughtException', fault); process.on('unhandledRejection', fault);
 const file = () => path.join(app.getPath('userData'), 'vigil.json');
 const defaults = () => ({
   welcomed: true, look: 'omen', photo: null, fx: true, glass: 'smoked', eyes: 'inked', font: 'standard', units: 24,
-  taskbar: true, pinned: false, me: { name: os.userInfo().username || 'You', line: 'Watching everything', picture: null }, islandTuck: true, dockShow: 'near', guides: true, sound: { style: 'wave', at: 'bottom', size: 'mid', color: null, pill: true }, login: true, winkey: true, browserMusic: false, peeks: true, quietApps: [],
+  taskbar: true, pinned: false, me: { name: os.userInfo().username || 'You', line: 'Watching everything', picture: null }, islandTuck: true, dockShow: 'near', guides: true, sound: { style: 'wave', at: 'bottom', size: 'mid', color: null, pill: true }, login: true, updates: true, winkey: true, browserMusic: false, peeks: true, quietApps: [],
   pet: { on: true, name: 'Soot', coat: 'ink' }, city: { name: 'Johannesburg', lat: -26.2, lon: 28.04 },
   widgets: [
     { id: 'w1', type: 'profile', side: 'l', x: 48, y: 64 }, { id: 'w2', type: 'habits', side: 'l', x: 48, y: 606 }, { id: 'w3', type: 'weather', side: 'l', x: 48, y: 776 },
@@ -33,7 +33,7 @@ const load = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(file(), 'u
 const write = () => { clearTimeout(saveTimer); saveTimer = null; fs.mkdirSync(path.dirname(file()), { recursive: true }); const t = file() + '.new'; fs.writeFileSync(t, JSON.stringify(S)); fs.renameSync(t, file()); };
 const save = () => { if (!saveTimer) saveTimer = setTimeout(write, 400); };
 
-const live = { demo: DEMO, media: null, lyrics: [], messages: [], call: null, audio: null, windows: [], dock: [], stats: null, clips: [], shelf: [], weather: null, front: {}, quiet: false, timer: null, status: {}, discord: { state: 'off' }, peek: null, desk: true, warm: false, edit: false, recording: false, micApps: [], friends: 0, claude: { open: false, tasks: [], news: [] } };
+const live = { demo: DEMO, media: null, lyrics: [], messages: [], call: null, audio: null, windows: [], dock: [], stats: null, clips: [], shelf: [], weather: null, front: {}, quiet: false, timer: null, status: {}, discord: { state: 'off' }, peek: null, desk: true, warm: false, edit: false, recording: false, micApps: [], friends: 0, claude: { open: false, tasks: [], news: [] }, update: { state: 'source', have: app.getVersion() } };
 const wins = {};
 const all = () => Object.values(wins).filter(w => w && !w.isDestroyed());
 const push = p => { for (const w of all()) w.webContents.send('state', p); };
@@ -299,16 +299,30 @@ const actions = {
   power: k => { if (!WIN) return; const c = { lock: ['rundll32.exe', ['user32.dll,LockWorkStation']], sleep: ['rundll32.exe', ['powrprof.dll,SetSuspendState', '0,1,0']], restart: ['shutdown.exe', ['/r', '/t', '0']], off: ['shutdown.exe', ['/s', '/t', '0']] }[k]; if (c) require('child_process').spawn(c[0], c[1], { detached: true, stdio: 'ignore' }).unref(); },
   recorded: async buf => { const f = path.join(app.getPath('videos'), `Vigil ${L.dayKey()} ${new Date().toTimeString().slice(0, 8).replace(/:/g, '.')}.webm`); await fs.promises.writeFile(f, Buffer.from(buf)); await actions.shelfAdd([f]); peek({ kind: 'note', icon: 'video', title: 'Recording saved', text: 'It is on your shelf and in Videos.' }); },
   recording: on => set({ recording: on }), quit: () => app.quit(),
+  updateCheck: () => lookForUpdate(), updateNow: () => update(), updatePage: () => shell.openExternal(PAGE),
 };
 ipcMain.handle('do', async (e, name, args) => { try { if (!Object.hasOwn(actions, name)) throw new Error(`Unknown action ${name}`); return { ok: await actions[name](...(args || [])) }; } catch (x) { return { error: x.message }; } });
 ipcMain.handle('boot', () => ({ ...live, cfg: S }));
 ipcMain.on('drag', (e, p) => { const it = live.shelf.find(s => s.path === p); if (it) e.sender.startDrag({ file: p, icon: it.src ? nativeImage.createFromDataURL(it.src).resize({ width: 64 }) : path.join(__dirname, 'assets', 'icon.png') }); });
 
+// ---- Updates. Only an installed Vigil updates itself; a copy run from its source is left alone.
+const updater = app.isPackaged ? new Updater({ root: __dirname, electron: process.versions.electron, temp: app.getPath('temp'), changed: u => set({ update: u }) }) : null;
+let toldOf;
+async function lookForUpdate() {
+  if (!updater || live.update.state === 'ready') return; const u = await updater.check(); trayMenu();
+  if (u.state === 'ready' && toldOf !== u.version) { toldOf = u.version; if (!live.quiet) peek({ kind: 'note', icon: 'download', title: `Vigil ${u.version} is out`, text: 'Settings, Updates puts it in.' }, 9000); }
+}
+async function update() {
+  if (!updater) return; const r = await updater.install();
+  if (r === 'restart') app.relaunch(); else require('child_process').spawn(r.setup, [], { detached: true, stdio: 'ignore' }).unref();
+  app.quit();
+}
+
 let tray;
 function trayMenu() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open Vigil', click: () => studio() }, { label: live.desk ? 'Show the normal Windows desktop' : 'Bring Vigil back', click: () => actions.desk(!live.desk) },
+    { label: 'Open Vigil', click: () => studio() }, ...(live.update.state === 'ready' ? [{ label: `Update to Vigil ${live.update.version}`, click: () => { studio('updates'); update().catch(fault); } }] : []), { label: live.desk ? 'Show the normal Windows desktop' : 'Bring Vigil back', click: () => actions.desk(!live.desk) },
     { label: 'Hide the Windows taskbar', type: 'checkbox', checked: S.taskbar, click: i => actions.cfg({ taskbar: i.checked }) }, { type: 'separator' }, { label: 'Quit Vigil', click: () => app.quit() }]));
 }
 const demo = DEMO ? require('./lib/demo') : null;
@@ -330,6 +344,7 @@ app.whenReady().then(() => {
   } else demo.run({ S, set, live, setVoice: v => { voice = v; onCall(); }, notify: onNotifications, media: onMedia, redock, cfg, heard });
   start(); redock(); setTimeout(() => takePins().catch(() => {}), 2500); refreshWeather(); setInterval(refreshWeather, 20 * 60000); setInterval(pointer, 50); setInterval(onCall, 5000); if (DEMO) tasks = demo.tasks; readTasks(); setInterval(readTasks, 60000);
   try { tray = new Tray(path.join(__dirname, 'assets', 'tray.png')); tray.setToolTip('Vigil'); tray.on('click', () => studio()); trayMenu(); } catch {}
+  if (updater) { live.update = updater.state; updater.tidy(); const look = () => { if (S.updates) lookForUpdate().catch(fault); }; setTimeout(look, 30000); setInterval(look, 6 * 3600000); }
   globalShortcut.register('Control+Alt+Space', () => { if (!live.quiet) startMenu(); });
   globalShortcut.register('Control+Alt+S', () => studio());
   globalShortcut.register('Control+Alt+D', () => actions.desk(!live.desk));

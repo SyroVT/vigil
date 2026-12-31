@@ -36,6 +36,12 @@ The installer is not code-signed, so Windows SmartScreen warns about it the firs
 
 Shortcuts: the Windows key or Ctrl Alt Space opens Start, Ctrl Alt S opens settings, Ctrl Alt D swaps to the plain Windows desktop and back.
 
+## Updates
+
+Settings, Updates shows when a new version is out. Press Update and Vigil fetches only the files that changed, checks each one, swaps them in and opens again. It only needs the whole installer when a version brings a newer Electron.
+
+Merging to `main` makes the release: `.github/workflows/release.yml` runs the tests, picks the next version, builds the installer and publishes it. The version in `package.json` is used if it has not been released yet, otherwise the last number goes up by one. To start a bigger version, such as 1.6.0, change it in `package.json`. Anything new that has to be on the PC must be under a folder or file listed in `ships` there.
+
 ## Connecting things
 
 - **WhatsApp, Discord and Telegram messages** come from Windows notifications. Leave notifications on in each app. Turn on Do not disturb in Windows if you don't want to see both copies.
@@ -47,7 +53,7 @@ Shortcuts: the Windows key or Ctrl Alt Space opens Start, Ctrl Alt S opens setti
 
 ## What leaves your PC
 
-The song title goes to LRCLIB for its words, your chosen city goes to Open-Meteo for the weather, and Discord sign-in goes to Discord. Vigil sends nothing else anywhere. Messages and copied text are kept in memory only.
+The song title goes to LRCLIB for its words, your chosen city goes to Open-Meteo for the weather, and Discord sign-in goes to Discord. Vigil asks GitHub for the newest version every six hours, which can be switched off under Updates. Vigil sends nothing else anywhere. Messages and copied text are kept in memory only.
 
 ## How it fits together
 

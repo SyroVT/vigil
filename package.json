@@ -1,9 +1,10 @@
 {
   "name": "vigil",
   "productName": "Vigil",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "A dark front page for Windows: desktop, dock, Start, music, messages, calls and a crow.",
   "main": "main.js",
+  "ships": ["package.json", "main.js", "preload.js", "lib", "ui", "assets", "native", "LICENSE", "THIRD-PARTY.md", "licenses"],
   "scripts": {
     "start": "electron .",
     "demo": "electron . --demo",
