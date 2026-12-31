@@ -25,6 +25,11 @@ const WIDGETS = {
     return [h('div', { class: 'row' }, h('div', { class: 'art', style: m.art ? `background-image:url("${m.art}")` : '' }, !m.art && ic('music')), h('div', { class: 'grow' }, h('div', { class: 'h cut', style: 'font-size:17px' }, m.title), h('div', { class: 'dim cut' }, m.artist))),
       st.lyrics.length ? h('div', { class: 'line' }, l ? l.words || '♪' : '') : h('div', { style: 'height:14px' }), h('div', { class: 'prog' }, h('i', { style: `width:${m.len ? p / m.len * 100 : 0}%` })),
       h('div', { class: 'row', style: 'justify-content:center;margin-top:12px' }, btn('skip-back', 'Previous', () => run('media', 'prev')), btn(m.playing ? 'pause' : 'play', m.playing ? 'Pause' : 'Play', () => run('media', 'toggle'), 'go'), btn('skip-forward', 'Next', () => run('media', 'next')))]; } },
+  track: { name: 'Song line', icon: 'music', w: 440, tick: 1, bare: true, on: ['media'], draw() {
+    const m = st.media, has = m && m.title, p = songPos(m);
+    return [h('div', { class: 'sng' + (has && m.playing ? '' : ' off') }, h('button', { class: 'sg cut', title: has && m.playing ? 'Pause' : 'Play', onclick: () => run('media', 'toggle') }, `♪ ${has ? m.title : 'Nothing playing'}`), h('div', { class: 'sl' }, h('i', { class: 'sb', style: `width:${has && m.len ? p / m.len * 100 : 0}%` })), h('div', { class: 'sa cut' }, has ? `※ ${m.artist || 'unknown artist'}` : 'play something in any app'))]; } },
+  hum: { name: 'Sound wave', icon: 'audio-lines', w: 440, bare: true, on: ['cfg'], draw(el) {
+    if (!el.hum) { const c = h('canvas', { class: 'hc' }); el.hum = new Sound(c, { get: soundLook }); el.hum.size(440, 120); } el.hum.draw(); return [el.hum.c]; } },
   habits: { name: 'Habits', icon: 'check', w: 300, on: ['cfg'], draw() {
     const mon = new Date(); mon.setDate(mon.getDate() - (mon.getDay() + 6) % 7); const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return d; }), t = today();
     return [h('div', { class: 'hr' }, h('div', { class: 'h' }, 'This week'), days.map(d => h('div', { class: 'day' + (today(d) === t ? ' now' : '') }, 'MTWTFSS'[(d.getDay() + 6) % 7]))),

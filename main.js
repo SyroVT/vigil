@@ -15,7 +15,7 @@ process.on('uncaughtException', fault); process.on('unhandledRejection', fault);
 const file = () => path.join(app.getPath('userData'), 'vigil.json');
 const defaults = () => ({
   welcomed: true, look: 'omen', photo: null, fx: true, glass: 'smoked', eyes: 'inked', font: 'standard', units: 24,
-  taskbar: true, pinned: false, me: { name: os.userInfo().username || 'You', line: 'Watching everything', picture: null }, islandTuck: true, dockTuck: true, login: true, winkey: true, browserMusic: false, peeks: true, quietApps: [],
+  taskbar: true, pinned: false, me: { name: os.userInfo().username || 'You', line: 'Watching everything', picture: null }, islandTuck: true, dockHide: 'apps', guides: true, sound: { style: 'wave', at: 'bottom', size: 'mid', color: null, pill: true }, login: true, winkey: true, browserMusic: false, peeks: true, quietApps: [],
   pet: { on: true, name: 'Soot', coat: 'ink' }, city: { name: 'Johannesburg', lat: -26.2, lon: 28.04 },
   widgets: [
     { id: 'w1', type: 'profile', side: 'l', x: 48, y: 64 }, { id: 'w2', type: 'habits', side: 'l', x: 48, y: 606 }, { id: 'w3', type: 'weather', side: 'l', x: 48, y: 776 },
@@ -27,7 +27,7 @@ const defaults = () => ({
 // Optional and never committed: your own starting settings, baked into a private build. See personal.example.json.
 const personal = () => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'personal.json'), 'utf8')); } catch { return {}; } };
 let S = {}, saveTimer;
-const load = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') try { fs.copyFileSync(file(), file() + '.damaged'); } catch {} } S = { ...defaults(), ...personal(), ...c }; };
+const load = () => { let c = {}; try { c = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') try { fs.copyFileSync(file(), file() + '.damaged'); } catch {} } S = { ...defaults(), ...personal(), ...(c.dockTuck === false ? { dockHide: 'never' } : {}), ...c }; S.sound = { ...defaults().sound, ...S.sound }; };
 const write = () => { clearTimeout(saveTimer); saveTimer = null; fs.mkdirSync(path.dirname(file()), { recursive: true }); const t = file() + '.new'; fs.writeFileSync(t, JSON.stringify(S)); fs.renameSync(t, file()); };
 const save = () => { if (!saveTimer) saveTimer = setTimeout(write, 400); };
 
@@ -55,14 +55,19 @@ function layout() {
   if (wins.island) wins.island.setBounds({ x: b.x + Math.round((b.width - ISLAND.w) / 2), y: b.y, width: ISLAND.w, height: ISLAND.h });
   const a = screen.getPrimaryDisplay().workArea, floor = S.taskbar && live.desk ? b.y + b.height : a.y + a.height;
   if (wins.dock) wins.dock.setBounds({ x: b.x, y: floor - DOCK.h, width: b.width, height: DOCK.h });
+  // Where the dock and the top bar sit, in real pixels, so the helper can tell when an app is over them.
+  const box = (w, h, y) => { const q = { x: b.x + Math.round((b.width - w) / 2), y, width: w, height: h }, r = WIN ? screen.dipToScreenRect(null, q) : q; return [r.x, r.y, r.x + r.width, r.y + r.height]; };
+  ask('boxes', { dock: box(Math.min(940, b.width), 78, floor - 78), top: box(260, 40, b.y) }).catch(() => {});
 }
+// Listening costs little, but there is no point when nothing shows it.
+const hear = () => ask('sound.watch', { on: live.desk && !live.quiet && (S.sound.at !== 'off' || S.sound.pill || S.widgets.some(w => w.type === 'hum') || !!(wins.studio && !wins.studio.isDestroyed())) }).catch(() => {});
 const pin = () => { if (WIN && wins.desktop) ask('pin', { hwnd: hwnd(wins.desktop) }).catch(() => {}); };
 function start() {
   const over = { transparent: true, hasShadow: false, resizable: false, maximizable: false, minimizable: false, skipTaskbar: true, alwaysOnTop: true };
-  open('desktop', { focusable: false, skipTaskbar: true, resizable: false, movable: false, enableLargerThanScreen: true, backgroundColor: '#101018' });
+  open('desktop', { focusable: false, thickFrame: false, roundedCorners: false, hasShadow: false, skipTaskbar: true, resizable: false, movable: false, enableLargerThanScreen: true, backgroundColor: '#101018' });
   open('island', over); open('dock', { ...over, focusable: false });
   open('start', { ...over, focusable: true }); wins.start.setAlwaysOnTop(true, 'pop-up-menu'); wins.start.on('blur', () => { shutAt = Date.now(); wins.start.hide(); });
-  layout(); system();
+  layout(); system(); hear();
   for (const n of ['island', 'dock']) { wins[n].setAlwaysOnTop(true, 'pop-up-menu'); wins[n].setIgnoreMouseEvents(true); }
   for (const n of ['desktop', 'island', 'dock']) wins[n].once('ready-to-show', () => { if (live.desk || n === 'island') wins[n].showInactive(); if (n === 'desktop') pin(); });
   screen.on('display-metrics-changed', layout); screen.on('display-added', layout); screen.on('display-removed', layout);
@@ -104,8 +109,9 @@ function pointer() {
     if (hit !== inside[n]) { inside[n] = hit; w.setIgnoreMouseEvents(!hit); w.webContents.send('state', { hover: hit }); }
   }
 }
+function heard(v) { for (const n of ['desktop', 'island', 'studio']) { const w = wins[n]; if (w && !w.isDestroyed() && w.isVisible() && !(n === 'desktop' && live.front.max)) w.webContents.send('state', { sound: v }); } }
 function quiet(on) {
-  if (on === live.quiet) return; set({ quiet: on });
+  if (on === live.quiet) return; set({ quiet: on }); hear();
   for (const n of ['island', 'dock', 'desktop']) { const w = wins[n]; if (!w) continue; if (on) w.hide(); else if (n === 'island' || live.desk) w.showInactive(); }
   if (!on) { pin(); for (const n of ['island', 'dock']) wins[n].setAlwaysOnTop(true, 'pop-up-menu'); }
 }
@@ -221,7 +227,7 @@ const launch = id => /^[a-z]:\\|^\\\\/i.test(id) ? shell.openPath(id) : require(
 const pickImages = async (many, video) => { const r = await dialog.showOpenDialog(wins.studio && !wins.studio.isDestroyed() ? wins.studio : null, { properties: ['openFile', ...(many ? ['multiSelections'] : [])], filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', ...(video ? ['mp4', 'webm'] : [])] }] }); return r.canceled ? [] : r.filePaths; };
 const actions = {
   zone: (n, z) => { if (zones[n]) zones[n] = z; },
-  cfg: p => { const ok = Object.keys(defaults()); cfg(Object.fromEntries(Object.entries(p).filter(([k]) => ok.includes(k)))); if ('pins' in p) redock(); if ('city' in p) refreshWeather(); if ('taskbar' in p) { setTimeout(layout, 700); ask('taskbar', { hide: !!p.taskbar }).then(layout).catch(() => {}); trayMenu(); } if (['login', 'winkey', 'browserMusic'].some(k => k in p)) system(); },
+  cfg: p => { const ok = Object.keys(defaults()); cfg(Object.fromEntries(Object.entries(p).filter(([k]) => ok.includes(k)))); if ('pins' in p) redock(); if ('sound' in p || 'widgets' in p) hear(); if ('city' in p) refreshWeather(); if ('taskbar' in p) { setTimeout(layout, 700); ask('taskbar', { hide: !!p.taskbar }).then(layout).catch(() => {}); trayMenu(); } if (['login', 'winkey', 'browserMusic'].some(k => k in p)) system(); },
   studio, edit: on => { set({ edit: on }); }, tab: t => { set({ tab: { name: t, key: Date.now() } }); wins.island.focus(); },
   media: (a, pos) => { if (DEMO) { if (a === 'toggle') set({ media: { ...live.media, playing: !live.media.playing, pos: live.media.pos, at: Date.now() } }); return; } return ask('media', { a, pos }); },
   volume: v => ask('volume', { v }), mute: on => ask('mute', { on }), appVolume: (a, v) => ask('app.volume', { app: a, v }), watchAudio: on => ask('audio.watch', { on }),
@@ -257,8 +263,8 @@ const actions = {
   places: web.places, pickPhoto: async () => (await pickImages(false, true))[0] || null, pickMe, pasteMe, dropMe: p => wearFile('picture', String(p)), changePicture: () => { actions.studio('card'); setTimeout(() => pickMe('picture').catch(fault), 450); },
   peekTaskbar: () => { ask('taskbar', { hide: false }).catch(() => {}); clearTimeout(actions.t); actions.t = setTimeout(() => { if (S.taskbar && live.desk) ask('taskbar', { hide: true }).catch(() => {}); }, 9000); }, pickPhotos: async () => { const p = await pickImages(true); if (p.length) cfg({ photos: [...S.photos, ...p].slice(-30) }); }, pickBoard: () => pickImages(true),
   settings: u => { if (/^ms-(settings|availablenetworks):/.test(u)) shell.openExternal(u); }, link: u => { if (/^https:\/\//.test(u)) shell.openExternal(u); },
-  desk: on => { live.desk = on; system(); set({ desk: on }); for (const n of ['desktop', 'dock']) on ? wins[n].showInactive() : wins[n].hide(); if (on) pin(); if (S.taskbar) ask('taskbar', { hide: on }).catch(() => {}); setTimeout(layout, 700); trayMenu(); },
-  widget: (t, on) => { if (!on) return cfg({ widgets: S.widgets.filter(w => w.type !== t) }); if (S.widgets.some(w => w.type === t)) return; const spot = defaults().widgets.find(w => w.type === t), n = S.widgets.filter(w => w.side === 'l' && w.x > 700).length; cfg({ widgets: [...S.widgets, spot || { id: 'w' + Date.now(), type: t, side: 'l', x: 736 + (n % 2) * 40, y: 72 + n * 130 }] }); },
+  desk: on => { live.desk = on; system(); hear(); set({ desk: on }); for (const n of ['desktop', 'dock']) on ? wins[n].showInactive() : wins[n].hide(); if (on) pin(); if (S.taskbar) ask('taskbar', { hide: on }).catch(() => {}); setTimeout(layout, 700); trayMenu(); },
+  widget: (t, on) => { if (!on) return cfg({ widgets: S.widgets.filter(w => w.type !== t) }); if (S.widgets.some(w => w.type === t)) return; const high = screen.getPrimaryDisplay().bounds.height, spot = { track: { id: 'w' + Date.now(), type: t, side: 'c', x: 0, y: high - 400 }, hum: { id: 'w' + Date.now(), type: t, side: 'c', x: 0, y: high - 540 } }[t] || defaults().widgets.find(w => w.type === t), n = S.widgets.filter(w => w.side === 'l' && w.x > 700).length; cfg({ widgets: [...S.widgets, spot || { id: 'w' + Date.now(), type: t, side: 'l', x: 736 + (n % 2) * 40, y: 72 + n * 130 }] }); },
   openFriends: () => { friendIds.forEach(i => gone.add(i)); friendIds.clear(); set({ friends: 0 }); shell.openExternal('discord://-/channels/@me'); },
   openClaude: () => { claudeNews = claudeNews.map(m => ({ ...m, read: true })); claude(); shell.openExternal('claude:'); },
   faults: () => faults.slice(0, 5),
@@ -290,12 +296,12 @@ app.whenReady().then(() => {
   session.defaultSession.setDisplayMediaRequestHandler((r, cb) => desktopCapturer.getSources({ types: ['screen'] }).then(s => cb({ video: s[0], audio: WIN ? 'loopback' : undefined })));
   if (bridge) {
     bridge.on('status', s => set({ status: { ...live.status, [s.feature]: s } }));
-    bridge.on('front', onFront); bridge.on('media', onMedia); bridge.on('notifications', onNotifications);
+    bridge.on('front', onFront); bridge.on('sound', heard); bridge.on('media', onMedia); bridge.on('notifications', onNotifications);
     bridge.on('mic', m => { set({ micApps: m }); onCall(); }); bridge.on('windows', w => { live.windows = w; redock(); claude(); });
     bridge.on('audio', a => { set({ audio: a }); onCall(); }); bridge.on('stats', s => set({ stats: s })); bridge.on('clip', onClip); bridge.on('winkey', startMenu);
-    bridge.on('restarted', () => { pin(); system(); if (S.taskbar && live.desk) ask('taskbar', { hide: true }).catch(() => {}); if (live.warm) ask('warm', { on: true }).catch(() => {}); });
+    bridge.on('restarted', () => { pin(); layout(); hear(); system(); if (S.taskbar && live.desk) ask('taskbar', { hide: true }).catch(() => {}); if (live.warm) ask('warm', { on: true }).catch(() => {}); });
     bridge.start(); discordOn();
-  } else demo.run({ S, set, live, setVoice: v => { voice = v; onCall(); }, notify: onNotifications, media: onMedia, redock, cfg });
+  } else demo.run({ S, set, live, setVoice: v => { voice = v; onCall(); }, notify: onNotifications, media: onMedia, redock, cfg, heard });
   start(); redock(); setTimeout(() => takePins().catch(() => {}), 2500); refreshWeather(); setInterval(refreshWeather, 20 * 60000); setInterval(pointer, 50); setInterval(onCall, 5000); if (DEMO) tasks = demo.tasks; readTasks(); setInterval(readTasks, 60000);
   try { tray = new Tray(path.join(__dirname, 'assets', 'tray.png')); tray.setToolTip('Vigil'); tray.on('click', () => studio()); trayMenu(); } catch {}
   globalShortcut.register('Control+Alt+Space', () => { if (!live.quiet) startMenu(); });

@@ -34,12 +34,12 @@ static class Program {
   }
   static void Send(object o) { lock (outLock) { stdout.WriteLine(J.Serialize(o)); stdout.Flush(); } }
   // Only speak up when something changed.
-  static void Emit(string t, object data) {
+  public static void Emit(string t, object data) {
     string s = J.Serialize(data);
     lock (outLock) { string p; if (last.TryGetValue(t, out p) && p == s) return; last[t] = s; }
     Send(D("t", t, "data", data));
   }
-  static void Status(string feature, bool ok, string error) { Emit("status." + feature, D("feature", feature, "ok", ok, "error", error)); }
+  public static void Status(string feature, bool ok, string error) { Emit("status." + feature, D("feature", feature, "ok", ok, "error", error)); }
 
   static void Loop(string feature, Func<int> ms, Action work) {
     var th = new Thread(() => {
@@ -51,7 +51,7 @@ static class Program {
     });
     th.IsBackground = true; th.Start();
   }
-  static string Root(Exception e) { while (e.InnerException != null) e = e.InnerException; return e.GetType().Name + ": " + e.Message; }
+  public static string Root(Exception e) { while (e.InnerException != null) e = e.InnerException; return e.GetType().Name + ": " + e.Message; }
 
   static void Main(string[] args) {
     stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
@@ -96,6 +96,8 @@ static class Program {
       case "media": return Media.Command(S(m, "a"), m.ContainsKey("pos") ? N(m, "pos") : 0);
       case "pin": Pin(H(m)); return true;
       case "taskbar": Taskbar(B(m, "hide")); return true;
+      case "boxes": dockBox = Box(m, "dock"); topBox = Box(m, "top"); haveBox = true; return true;
+      case "sound.watch": Ear.Want(B(m, "on")); return true;
       case "warm": Warm(B(m, "on")); return true;
       case "audio.watch": audioWatch = B(m, "on"); return true;
       case "volume": Audio.SetMaster(0, (float)N(m, "v")); PollAudio(); return true;
@@ -117,6 +119,27 @@ static class Program {
     throw new Exception("Unknown command " + S(m, "c"));
   }
 
+  // ---- Is an app window sitting where the dock or the top bar lives? Any window counts, not only the one in use.
+  static Native.RECT dockBox, topBox; static volatile bool haveBox;
+  static Native.RECT Box(Dictionary<string, object> m, string k) { int[] v = ((IEnumerable)m[k]).Cast<object>().Select(x => Convert.ToInt32(x)).ToArray(); return new Native.RECT { L = v[0], T = v[1], R = v[2], B = v[3] }; }
+  static bool Hits(Native.RECT a, Native.RECT b) { return a.L + 9 < b.R && a.R - 9 > b.L && a.T + 4 < b.B && a.B - 9 > b.T; }
+  static void Cover(out bool dock, out bool top) {
+    bool d = false, t = false; IntPtr shell = Native.GetShellWindow();
+    if (haveBox && !quiet) Native.EnumWindows((h, l) => {
+      if (h == shell || !Native.IsWindowVisible(h) || Native.IsIconic(h)) return true;
+      // Tool windows, click-through overlays and windows that never take focus are not apps.
+      if ((Native.GetWindowLong(h, -20) & (0x80 | 0x20 | 0x08000000)) != 0) return true;
+      Native.RECT r; Native.GetWindowRect(h, out r); if (r.R - r.L < 160 || r.B - r.T < 120) return true;
+      bool a = !d && Hits(r, dockBox), b = !t && Hits(r, topBox); if (!a && !b) return true;
+      int cloaked = 0; try { Native.DwmGetWindowAttribute(h, 14, out cloaked, 4); } catch { }
+      if (cloaked != 0) return true;
+      uint pid; Native.GetWindowThreadProcessId(h, out pid); if (pid == ownerPid) return true;
+      string c = Native.Class(h); if (c == "Progman" || c == "WorkerW" || c.StartsWith("Shell_") || Native.Title(h).Length == 0) return true;
+      d |= a; t |= b; return !(d && t);
+    }, IntPtr.Zero);
+    dock = d; top = t;
+  }
+
   // ---- What is in front: fullscreen games mean Vigil goes silent.
   static void Front() {
     IntPtr h = Native.GetForegroundWindow();
@@ -136,13 +159,14 @@ static class Program {
       full = covers && (Native.GetWindowLong(h, -16) & 0xC00000) != 0xC00000;
       bottomGap = mi.rcMonitor.B - r.B;
     }
+    bool onDock, onTop; Cover(out onDock, out onTop);
     int q = 0; try { Native.SHQueryUserNotificationState(out q); } catch { }
     if (q == 3) full = true;
     quiet = full; WinKey.Sync(full);
     // Explorer sometimes brings its taskbar back by itself.
     if (taskbarHidden) { IntPtr bar = Native.FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null); if (bar != IntPtr.Zero && Native.IsWindowVisible(bar)) Taskbar(true); }
     Emit("front", D("title", title, "exe", mine ? "vigil" : Native.ProcName(pid), "hwnd", h.ToInt64().ToString(),
-      "full", full, "max", max, "low", bottomGap < 90, "shell", shell, "mine", mine));
+      "full", full, "max", max, "low", bottomGap < 90, "dock", onDock, "top", onTop, "shell", shell, "mine", mine));
   }
 
   // ---- Which apps are using the microphone right now. This is the same record behind the Windows mic icon.
@@ -249,7 +273,16 @@ static class Program {
     // Owned by the desktop, so it survives Win+D and never rises above an app.
     if (prog != IntPtr.Zero) Native.SetOwner(h, prog);
     Native.SetWindowLong(h, -20, Native.GetWindowLong(h, -20) | 0x08000000 | 0x80);
-    Native.SetWindowPos(h, new IntPtr(1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10);
+    // No frame of any kind. With one, Windows 11 rounds the corners and its hidden border leaves a strip of the old wallpaper down the side.
+    Native.SetWindowLong(h, -16, Native.GetWindowLong(h, -16) & ~(0x00C00000 | 0x00040000));
+    int square = 1, bare = unchecked((int)0xFFFFFFFE), off = 1;
+    try { Native.DwmSetWindowAttribute(h, 2, ref off, 4); Native.DwmSetWindowAttribute(h, 33, ref square, 4); Native.DwmSetWindowAttribute(h, 34, ref bare, 4); } catch { }
+    Native.RECT s; Native.GetWindowRect(Native.GetDesktopWindow(), out s); int w = s.R - s.L, t = s.B - s.T;
+    Native.SetWindowPos(h, new IntPtr(1), s.L, s.T, w, t, 0x10 | 0x20);
+    // Then measure what is really on screen, and stretch over whatever is still missing.
+    Native.RECT v; if (Native.DwmGetWindowBounds(h, 9, out v, 16) != 0) return;
+    int l = Math.Max(0, v.L - s.L), u = Math.Max(0, v.T - s.T), r = Math.Max(0, s.R - v.R), b = Math.Max(0, s.B - v.B);
+    if (l + u + r + b > 0 && Math.Max(Math.Max(l, r), Math.Max(u, b)) < 40) Native.SetWindowPos(h, new IntPtr(1), s.L - l, s.T - u, w + l + r, t + u + b, 0x10);
   }
   static void Taskbar(bool hide) {
     foreach (string cls in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" }) {
@@ -524,12 +557,90 @@ static class Bright {
   public static void Set(double v) { With(h => { uint lo, cur, hi; Native.GetMonitorBrightness(h, out lo, out cur, out hi); Native.SetMonitorBrightness(h, (uint)(lo + v * (hi - lo))); }); }
 }
 
+// ---- What the speakers are playing, measured as 48 bands from low to high about 30 times a second.
+// Nothing is recorded or kept: each slice of sound is measured and thrown away. It only runs while something on screen shows it.
+public static class Ear {
+  const int N = 2048, BANDS = 48; const float LOW = 45, HIGH = 14000;
+  static volatile bool want; static Thread th; static readonly object gate = new object(); static float peak = .35f;
+  public static void Want(bool on) { lock (gate) { want = on; if (on && th == null) { th = new Thread(Run); th.IsBackground = true; th.Start(); } } }
+  static void Run() {
+    while (true) {
+      lock (gate) if (!want) { th = null; return; }
+      try { Listen(); } catch (Exception e) { Program.Status("sound", false, Program.Root(e)); Thread.Sleep(3000); }
+    }
+  }
+  static void Ok(int hr) { Marshal.ThrowExceptionForHR(hr); }
+  static void Listen() {
+    string id; Native.IMMDevice dev = Audio.Speaker(out id);
+    Guid g = new Guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2"), cg = new Guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317"); object o, co;
+    Ok(dev.Activate(ref g, 23, IntPtr.Zero, out o)); var c = (Native.IAudioClient)o;
+    IntPtr f; Ok(c.GetMixFormat(out f));
+    int tag = (ushort)Marshal.ReadInt16(f, 0), ch = Marshal.ReadInt16(f, 2), rate = Marshal.ReadInt32(f, 4), bits = Marshal.ReadInt16(f, 14);
+    if (tag == 0xFFFE) tag = Marshal.ReadInt32(f, 24);
+    int hr = c.Initialize(0, 0x20000, 2000000, 0, f, IntPtr.Zero); Marshal.FreeCoTaskMem(f); Ok(hr);
+    Ok(c.GetService(ref cg, out co)); var cap = (Native.IAudioCaptureClient)co; Ok(c.Start());
+    try {
+      Program.Status("sound", true, null);
+      var ring = new float[N]; var raw = new byte[0]; int at = 0, tick = 0;
+      while (want) {
+        Thread.Sleep(33); int got = 0; uint n;
+        while (true) {
+          Ok(cap.GetNextPacketSize(out n)); if (n == 0) break;
+          IntPtr p; uint frames, flags; ulong a, b; Ok(cap.GetBuffer(out p, out frames, out flags, out a, out b));
+          int step = bits / 8, len = (int)frames * ch * step; if (raw.Length < len) raw = new byte[len];
+          bool hush = (flags & 2) != 0; if (!hush) Marshal.Copy(p, raw, 0, len);
+          Ok(cap.ReleaseBuffer(frames)); got += (int)frames;
+          for (int i = 0; i < frames; i++) { float s = 0; if (!hush) for (int k = 0; k < ch; k++) s += Sample(raw, (i * ch + k) * step, bits, tag); ring[at] = s / ch; at = (at + 1) % N; }
+        }
+        // Silence sends nothing at all, so let the picture fall by itself.
+        for (int i = got; i < rate / 30 && got == 0; i++) { ring[at] = 0; at = (at + 1) % N; }
+        Program.Emit("sound", Measure(ring, at, rate));
+        if (++tick % 90 == 0) { string now; Marshal.ReleaseComObject(Audio.Speaker(out now)); if (now != id) return; }
+      }
+      Program.Emit("sound", new int[BANDS]);
+    } finally { c.Stop(); Marshal.ReleaseComObject(co); Marshal.ReleaseComObject(o); Marshal.ReleaseComObject(dev); }
+  }
+  static float Sample(byte[] b, int i, int bits, int tag) {
+    if (bits == 32) return tag == 3 ? BitConverter.ToSingle(b, i) : BitConverter.ToInt32(b, i) / 2147483648f;
+    if (bits == 24) return ((b[i] << 8 | b[i + 1] << 16 | b[i + 2] << 24) >> 8) / 8388608f;
+    return bits == 16 ? BitConverter.ToInt16(b, i) / 32768f : 0;
+  }
+  public static int[] Measure(float[] ring, int at, int rate) {
+    var re = new double[N]; var im = new double[N];
+    for (int i = 0; i < N; i++) re[i] = ring[(at + i) % N] * (.5 - .5 * Math.Cos(2 * Math.PI * i / (N - 1)));
+    Fft(re, im);
+    var mag = new double[N / 2]; for (int i = 0; i < N / 2; i++) mag[i] = Math.Sqrt(re[i] * re[i] + im[i] * im[i]) / (N / 4.0);
+    var v = new double[BANDS]; double top = 0;
+    for (int b = 0; b < BANDS; b++) {
+      double lo = LOW * Math.Pow(HIGH / LOW, b / (double)BANDS) * N / rate, hi = LOW * Math.Pow(HIGH / LOW, (b + 1) / (double)BANDS) * N / rate, mid = (lo + hi) / 2, m = 0;
+      if (hi - lo < 1.5) { int k = (int)mid; double u = mid - k; m = mag[k] * (1 - u) + mag[k + 1] * u; } else for (int k = (int)lo; k <= hi && k < N / 2; k++) m = Math.Max(m, mag[k]);
+      double hz = mid * rate / N, db = 20 * Math.Log10(m + 1e-9) + 3 * Math.Log(hz / 500, 2);   // music has less energy up high, so lift it to match the ear
+      v[b] = Math.Max(0, Math.Min(1, (db + 62) / 52)); top = Math.Max(top, v[b]);
+    }
+    // Quiet songs fill the picture as well as loud ones do.
+    peak = Math.Max((float)top, Math.Max(.35f, peak * .996f));
+    return v.Select(x => (int)Math.Round(99 * Math.Pow(x / peak, 1.7))).ToArray();
+  }
+  static void Fft(double[] re, double[] im) {
+    int n = re.Length;
+    for (int i = 1, j = 0; i < n; i++) { int bit = n >> 1; for (; (j & bit) != 0; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { double t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (int len = 2; len <= n; len <<= 1) {
+      double ang = -2 * Math.PI / len, wr = Math.Cos(ang), wi = Math.Sin(ang);
+      for (int i = 0; i < n; i += len) { double cr = 1, ci = 0; for (int k = 0; k < len / 2; k++) { int a = i + k, b = a + len / 2; double xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr; re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi; double q = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = q; } }
+    }
+  }
+}
+
 static class Audio {
   static Guid none = Guid.Empty;
   static object Activate(int flow, string iid) {
     var en = (Native.IMMDeviceEnumerator)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")));
     Native.IMMDevice dev; Marshal.ThrowExceptionForHR(en.GetDefaultAudioEndpoint(flow, flow == 1 ? 2 : 1, out dev));
     Guid g = new Guid(iid); object o; Marshal.ThrowExceptionForHR(dev.Activate(ref g, 23, IntPtr.Zero, out o)); return o;
+  }
+  public static Native.IMMDevice Speaker(out string id) {
+    var en = (Native.IMMDeviceEnumerator)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")));
+    Native.IMMDevice dev; Marshal.ThrowExceptionForHR(en.GetDefaultAudioEndpoint(0, 1, out dev)); Marshal.ThrowExceptionForHR(dev.GetId(out id)); return dev;
   }
   static Native.IAudioEndpointVolume End(int flow) { return (Native.IAudioEndpointVolume)Activate(flow, "5CDF2C82-841E-4546-9722-0CF74078229A"); }
   public static double GetMaster(int f) { float v; End(f).GetMasterVolumeLevelScalar(out v); return Math.Round(v, 2); }
@@ -613,6 +724,8 @@ static class Native {
   [DllImport("gdi32")] public static extern bool SetDeviceGammaRamp(IntPtr dc, ushort[] r);
   [DllImport("gdi32")] public static extern bool DeleteObject(IntPtr h);
   [DllImport("gdi32", EntryPoint = "GetObjectW")] public static extern int GetObject(IntPtr h, int n, ref DIBSECTION d);
+  [DllImport("dwmapi")] public static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
+  [DllImport("dwmapi", EntryPoint = "DwmGetWindowAttribute")] public static extern int DwmGetWindowBounds(IntPtr h, int a, out RECT v, int s);
   [DllImport("dwmapi")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int s);
   [DllImport("shell32")] public static extern int SHQueryUserNotificationState(out int s);
   [DllImport("shell32")] public static extern IntPtr SHAppBarMessage(uint m, ref APPBARDATA d);
@@ -656,8 +769,16 @@ static class Native {
   public interface IShellItemImageFactory { [PreserveSig] int GetImage(SIZE s, int f, out IntPtr h); }
   [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
   public interface IMMDeviceEnumerator { [PreserveSig] int EnumAudioEndpoints(int f, int m, out IntPtr o); [PreserveSig] int GetDefaultAudioEndpoint(int f, int r, out IMMDevice d); }
+  [ComImport, Guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  public interface IAudioClient {
+    [PreserveSig] int Initialize(int mode, uint flags, long buffer, long period, IntPtr format, IntPtr session); [PreserveSig] int GetBufferSize(out uint n); [PreserveSig] int GetStreamLatency(out long l); [PreserveSig] int GetCurrentPadding(out uint n);
+    [PreserveSig] int IsFormatSupported(int mode, IntPtr f, out IntPtr near); [PreserveSig] int GetMixFormat(out IntPtr f); [PreserveSig] int GetDevicePeriod(out long a, out long b); [PreserveSig] int Start(); [PreserveSig] int Stop(); [PreserveSig] int Reset();
+    [PreserveSig] int SetEventHandle(IntPtr h); [PreserveSig] int GetService(ref Guid g, [MarshalAs(UnmanagedType.IUnknown)] out object o);
+  }
+  [ComImport, Guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  public interface IAudioCaptureClient { [PreserveSig] int GetBuffer(out IntPtr data, out uint frames, out uint flags, out ulong at, out ulong qpc); [PreserveSig] int ReleaseBuffer(uint frames); [PreserveSig] int GetNextPacketSize(out uint frames); }
   [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-  public interface IMMDevice { [PreserveSig] int Activate(ref Guid g, int c, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+  public interface IMMDevice { [PreserveSig] int Activate(ref Guid g, int c, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); [PreserveSig] int OpenPropertyStore(int a, out IntPtr p); [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id); }
   [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
   public interface IAudioEndpointVolume {
     [PreserveSig] int a(IntPtr p); [PreserveSig] int b(IntPtr p); [PreserveSig] int GetChannelCount(out uint n); [PreserveSig] int SetMasterVolumeLevel(float v, ref Guid g);

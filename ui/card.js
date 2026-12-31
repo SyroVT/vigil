@@ -2,7 +2,7 @@
 const ME = { name: 'You', line: '', status: 'online', picture: null, px: 50, py: 50, zoom: 1, banner: null, c1: null, c2: null, plate: 'none', deco: 'none', font: 'grenze', fill: 'solid', n1: null, n2: null, effect: 'none', frame: 'inked' };
 const me = () => ({ ...ME, ...st.cfg.me });
 const STATUS = { online: ['Online', '#45a366'], away: ['Away', '#e0a030'], busy: ['Do not disturb', '#d8402f'], hidden: ['Invisible', '#8a8488'] };
-const NAMEFONT = { grenze: ['Grenze', 600, 1], cinzel: ['Cinzel', 600, .84], pirata: ['Pirata', 400, 1.12], metal: ['MetalMania', 400, 1.02], bebas: ['Bebas', 400, 1.12], clean: ['Instrument', 700, .84], easy: ['Lexend', 600, .8] };
+const NAMEFONT = { grenze: ['Grenze', 600, 1], cinzel: ['Cinzel', 600, .84], pirata: ['Pirata', 400, 1.12], metal: ['MetalMania', 400, 1.02], bebas: ['Bebas', 400, 1.12], clean: ['Instrument', 700, .84], easy: ['Lexend', 600, .8], mono: ['Mono', 700, .7] };
 const FILL = { solid: 'Plain', fade: 'Two colours', glow: 'Glow', outline: 'Outline', ink: 'Ink shadow' };
 const PLATE = { none: 'None', eyes: 'Eyes', crows: 'Crow moon', feathers: 'Feathers', thorns: 'Thorns', brush: 'Brush' };
 const DECO = { none: 'None', ring: 'Ring', eyes: 'Eyes', feathers: 'Feathers', thorns: 'Thorns', eclipse: 'Eclipse' };

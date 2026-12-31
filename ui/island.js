@@ -84,10 +84,13 @@ function drawPill() {
   const p = document.getElementById('pill'), c = st.call, t = st.timer, m = st.media; let k;
   if (c && c.state === 'live') k = [h('i', { class: 'livedot' }), h('span', { class: 'grow cut' }, c.title), c.muted && ic('mic-off', 15), h('span', { id: 'pd' }, mmss((Date.now() - c.since) / 1000))];
   else if (t) k = [ic(t.mode === 'break' ? 'coffee' : 'timer', 16), h('span', { class: 'grow cut' }, t.mode === 'focus' ? 'Focus' : t.mode === 'break' ? 'Break' : 'Timer'), h('span', { id: 'pt' }, mmss(left(t)))];
-  else if (m && m.title && m.playing) k = [m.art ? h('div', { class: 'art', style: `background-image:url("${m.art}")` }) : ic('music', 16), h('span', { class: 'grow cut' }, m.title), h('div', { class: 'bars' }, h('i'), h('i'), h('i'))];
+  else if (m && m.title && m.playing) k = [m.art ? h('div', { class: 'art', style: `background-image:url("${m.art}")` }) : ic('music', 16), h('span', { class: 'grow cut' }, m.title)];
   else { const d = new Date(); k = [h('span', { class: 'grow' }, d.toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short' })), st.weather && h('span', { class: 'row', style: 'gap:5px' }, ic(st.weather.icon, 16), `${st.weather.temp}°`), h('span', {}, d.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', hour12: st.cfg.units === 12 }))]; }
-  k.unshift(block(!!(st.messages.some(x => !x.read) || c || t))); if (st.recording) k.unshift(h('i', { class: 'livedot', style: 'background:#ff5a47' })); p.replaceChildren(...k.filter(Boolean));
+  const hush = !(st.cfg.sound.pill && m && m.title && m.playing && !c); pillHum.c.hidden = hush; k.unshift(block(!!(st.messages.some(x => !x.read) || c || t))); if (st.recording) k.unshift(h('i', { class: 'livedot', style: 'background:#ff5a47' })); p.replaceChildren(pillHum.c, ...k.filter(Boolean)); humming();
 }
+// The same wave, tiny, along the bottom of the pill.
+const pillHum = new Sound(h('canvas', { id: 'ph' }), { fps: 30, get: soundLook }); pillHum.c.width = 250; pillHum.c.height = 11;
+const humming = () => pillHum.play(!pillHum.c.hidden && !open && !st.quiet && !st.peek && !isle.classList.contains('tuck'));
 function drawPeek() {
   const e = document.getElementById('peek'), p = st.peek; isle.classList.toggle('peek', !!p); isle.classList.toggle('call', !!p && p.kind === 'call'); if (!p) return zones();
   if (p.kind === 'message') e.replaceChildren(appIcon(p.aumid, p.appName, 42), h('button', { class: 'grow', style: 'text-align:left', onclick: () => run('openChat', p.app) }, h('div', { class: 'h cut' }, p.from), h('div', { class: 'txt dim' }, p.text)), btn('x', 'Dismiss', () => run('dismiss', p.id)));
@@ -103,7 +106,7 @@ function zones() {
   inkEl.className = open ? 'on' : st.peek ? 'on small' : '';
   api.run('zone', ['island', [tuck ? { x: 265, y: 0, w: 250, h: 6 } : { x: (780 - w) / 2, y: 0, w, h: ht + (open ? 64 : st.peek ? 48 : 10) }]]);
 }
-function tuck() { const f = st.front || {}; isle.classList.toggle('tuck', st.cfg.islandTuck && !!(f.max && !f.mine) && !open && !st.peek && !(st.call && st.call.state === 'live') && !st.timer); zones(); }
+function tuck() { const f = st.front || {}; isle.classList.toggle('tuck', st.cfg.islandTuck && !!(f.top || (f.max && !f.mine)) && !open && !st.peek && !(st.call && st.call.state === 'live') && !st.timer); zones(); humming(); }
 function show(k) { if (!open) { open = true; isle.classList.add('open'); pick(k || (st.call ? 'call' : tab === 'call' ? 'music' : tab)); } tuck(); }
 function shut() { open = false; isle.classList.remove('open'); if (tab === 'sound') run('watchAudio', false); setTimeout(() => { if (!open) page.replaceChildren(); }, 250); tuck(); zones(); }
 isle.addEventListener('dragenter', () => { show('shelf'); if (tab !== 'shelf') pick('shelf'); }); addEventListener('dragover', e => e.preventDefault());
@@ -115,7 +118,7 @@ let lastLine = -1; function follow(now) {
   const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; }; if (st.call) set('dur', mmss((Date.now() - st.call.since) / 1000)); if (st.timer) { set('clock', mmss(left(st.timer))); const w = document.getElementById('twall'); if (w) [...w.querySelectorAll('.blk')].forEach((b, i) => b.classList.toggle('lit', i < Math.round((1 - left(st.timer) / st.timer.total) * 24))); }
 }
 boot(() => {
-  watch(['cfg'], inkIn);
+  watch(['cfg'], inkIn); watch(['sound'], () => { if (st.sound) pillHum.hear(st.sound); });
   watch(['media', 'call', 'timer', 'weather', 'cfg', 'recording', 'messages'], drawPill); watch(['peek', 'call'], drawPeek); watch(['front', 'cfg', 'peek', 'call', 'timer'], tuck);
   watch(['call', 'messages'], drawTabs); watch(['call'], () => { if (!st.call && tab === 'call') pick('music'); });
   const DEP = { music: ['media', 'lyrics'], chat: ['messages'], call: ['call'], sound: ['audio'], timer: ['timer', 'cfg'], tasks: ['cfg'], clips: ['clips'], shelf: ['shelf'], quick: ['audio', 'warm', 'recording', 'cfg'] };
