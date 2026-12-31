@@ -3,10 +3,14 @@ const dock = document.getElementById('dock'), tip = document.getElementById('tip
 let fresh = true, reach = 5, over = false, away = false, coat = '';
 const at = (el, box) => { const r = el.getBoundingClientRect(); box.style.left = r.left + r.width / 2 + 'px'; };
 const chatKey = i => ['whatsapp', 'discord', 'telegram', 'teams', 'slack', 'signal'].find(k => `${i.id} ${i.name}`.toLowerCase().includes(k));
+const go = (icon, t, fn) => h('button', { onclick: () => { menu.hidden = true; zones(); fn(); } }, ic(icon), t);
+const ask = (e, items) => { menu.replaceChildren(...items); menu.hidden = false; at(e.currentTarget, menu); zones(); };
+// Right-click anywhere on the dock that is not an app.
+const dockMenu = e => { e.preventDefault(); tip.hidden = true; const c = st.cfg, stay = c.dockShow === 'always'; ask(e, [go(stay ? 'pin-off' : 'pin', stay ? 'Let the dock hide' : 'Never hide the dock', () => run('cfg', { dockShow: stay ? 'near' : 'always' })), go('image', c.dockClear ? 'Turn off transparent dock' : 'Make the dock transparent', () => run('cfg', { dockClear: !c.dockClear }))]); };
 function tile(i) {
   const k = chatKey(i), n = k ? st.messages.filter(m => m.app === k && !m.read).length : 0, f = st.front && i.wins.some(w => w.hwnd === st.front.hwnd);
   return h('button', { class: 't' + (f ? ' front' : ''), 'aria-label': i.name, onclick: () => { menu.hidden = true; run('appClick', i.id); }, onmouseenter: e => { tip.textContent = i.wins.length === 1 ? i.wins[0].title : i.name; tip.hidden = !menu.hidden; at(e.currentTarget, tip); }, onmouseleave: () => tip.hidden = true,
-    oncontextmenu: e => { e.preventDefault(); tip.hidden = true; const go = (ic1, t, fn) => h('button', { onclick: () => { menu.hidden = true; zones(); fn(); } }, ic(ic1), t); menu.replaceChildren(...[go('plus', 'Open a new window', () => run('launch', i.id)), go(i.pinned ? 'pin-off' : 'pin', i.pinned ? 'Take off the dock' : 'Keep on the dock', () => run('pinApp', i)), i.wins.length && go('x', i.wins.length > 1 ? `Close ${i.wins.length} windows` : 'Close', () => run('appClose', i.id))].filter(Boolean)); menu.hidden = false; at(e.currentTarget, menu); zones(); } },
+    oncontextmenu: e => { e.preventDefault(); e.stopPropagation(); tip.hidden = true; ask(e, [go('plus', 'Open a new window', () => run('launch', i.id)), go(i.pinned ? 'pin-off' : 'pin', i.pinned ? 'Take off the dock' : 'Keep on the dock', () => run('pinApp', i)), i.wins.length && go('x', i.wins.length > 1 ? `Close ${i.wins.length} windows` : 'Close', () => run('appClose', i.id))].filter(Boolean)); } },
     appIcon(i.id, i.name, 42, i.wins[0] && i.wins[0].hwnd), i.wins.length ? h('div', { class: 'live' }, i.wins.slice(0, 3).map(() => h('i'))) : null, n ? h('span', { class: 'n' }, n > 9 ? '9+' : n) : null);
 }
 const small = (icon, label, f) => h('button', { class: 't x', title: label, 'aria-label': label, onclick: f }, ic(icon, 23));
@@ -20,6 +24,7 @@ function tuck() { const f = st.front || {}; const a = !over && !fresh && menu.hi
 // Icons swell towards the pointer, the way the Mac dock does.
 dock.addEventListener('pointermove', e => { for (const t of dock.querySelectorAll('.t:not(.x)')) { const r = t.getBoundingClientRect(), d = Math.abs(e.clientX - r.left - r.width / 2); t.style.setProperty('--z', (1 + .34 * Math.max(0, Math.cos(Math.min(1, d / 120) * Math.PI / 2))).toFixed(3)); } });
 dock.addEventListener('pointerleave', () => dock.querySelectorAll('.t').forEach(t => t.style.removeProperty('--z')));
+dock.addEventListener('contextmenu', dockMenu);
 // ---- The crow's day
 let mood = '', busy = 0;
 function feel() { const c = st.call, t = Date.now(); if (t < busy) return; const n = c && c.state === 'ringing' ? 'alert' : st.media && st.media.playing ? 'music' : st.timer && st.timer.mode === 'focus' ? '' : new Date().getHours() >= 22 || new Date().getHours() < 6 ? 'sleep' : mood === 'sleep' && Math.random() < .8 ? 'sleep' : Math.random() < .25 ? 'sleep' : ''; if (n !== mood) { mood = n; pet.classList.remove('music', 'sleep', 'alert', 'happy', 'walk'); if (n) pet.classList.add(n); } }
@@ -28,7 +33,7 @@ pet.addEventListener('click', () => { busy = Date.now() + 1400; pet.classList.re
 boot(() => {
   setTimeout(() => { fresh = false; tuck(); }, 4000);
   let sig = ''; watch(['dock', 'messages', 'cfg', 'front'], () => { const s = JSON.stringify([st.dock, st.messages.filter(m => !m.read).length, st.front && st.front.hwnd, st.cfg.units]); if (s !== sig) { sig = s; draw(); } });
-  watch(['cfg'], () => { pet.hidden = !st.cfg.pet.on; pet.title = st.cfg.pet.name; if (coat !== st.cfg.pet.coat) { coat = st.cfg.pet.coat; pet.innerHTML = petSvg(coat); } });
+  watch(['cfg'], () => { document.body.classList.toggle('clear', !!st.cfg.dockClear); pet.hidden = !st.cfg.pet.on; pet.title = st.cfg.pet.name; if (coat !== st.cfg.pet.coat) { coat = st.cfg.pet.coat; pet.innerHTML = petSvg(coat); } });
   watch(['front', 'cfg'], tuck); watch(['media', 'call', 'timer'], feel); watch(['peek'], p => { if (p.peek && p.peek.kind === 'message') { busy = Date.now() + 2500; pet.classList.remove('sleep', 'music'); pet.classList.add('alert'); mood = 'alert'; setTimeout(feel, 2600); } });
   watch(['hover'], p => { if (!('hover' in p)) return; clearTimeout(tuck.t); if (p.hover) { over = true; tuck(); } else tuck.t = setTimeout(() => { over = false; menu.hidden = true; tip.hidden = true; tuck(); }, 350); });
   let m = new Date().getMinutes(); setInterval(() => { if (st.quiet) return; if (new Date().getMinutes() !== m) { m = new Date().getMinutes(); draw(); } feel(); if (Math.random() < .3) stroll(); }, 9000); addEventListener('resize', () => { pet.style.left = ''; draw(); });
