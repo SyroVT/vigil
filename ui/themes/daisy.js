@@ -21,6 +21,9 @@
   const puffs = (list, cols, lx, ly, ink = 2.4) => list.map(([x, y, q]) => { const d = Math.hypot(lx - x, ly - y) || 1; return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(q + ink)}" fill="${K}"/>` + cols.map((c, k) => `<circle cx="${f1(x + (lx - x) / d * k * q * .17)}" cy="${f1(y + (ly - y) / d * k * q * .17)}" r="${f1(q * (1 - k * .19))}" fill="${c}"/>`).join(''); }).join('');
 
   // ---- The card's edges, and the edge of the top bar and Start: a hedge of daisies with a lit fuse through it.
+  const pair = (w, ht, k, gap) => { const x = w * .19; return fly(f1(x), f1(ht * .24), k, -24, .62) + fly(f1(x - gap), f1(ht * .24 + gap * 1.05), k * .84, -38, .7); };
+  // The simple one: the card's own outline, and two butterflies leaving it.
+  const wings = (w, ht, { flip }) => art(w, ht, flip ? '' : pair(w, ht, .40, 40));
   function edge(w, ht, { flip, band }) {
     const id = uid(), r = seed(flip ? 7001 : band ? 4409 : 1217), y = v => flip ? ht - v : v, n = Math.round(w / 9); let g = '', p = `M-6 ${y(ht * .60)}`;
     for (let i = 0; i <= n; i++) p += `L${f1(i / n * w + (r() - .5) * 5)} ${f1(y(ht * (.52 - Math.sin(i / n * Math.PI) * .30) - r() * ht * .11))}`; p += `L${w + 6} ${y(ht * .60)}`;
@@ -78,14 +81,14 @@
   const look = (name, file, fx, banner) => ({ name, dark: 1, art: file, fx, tint: '#1c1138', accent: '#b794ff', smoke: 'rgba(141,98,224,.20)', ink: 'light', font: 'Bebas', band: 'daisies',
       mark: { off: `<g stroke="${K}" stroke-width="1.600" stroke-linejoin="round"><path d="M20 25V17" stroke="#5fae8b" stroke-width="2.600" stroke-linecap="round"/><path d="M14 18C12 11 15 5 20 2C25 5 28 11 26 18C23 20 17 20 14 18Z" fill="#6a5a9e"/><path d="M20 3C17 8 17 14 20 19C23 14 23 8 20 3Z" fill="#9183c4"/><path d="M13 18C15 15 18 16 20 19C22 16 25 15 27 18C25 22 15 22 13 18Z" fill="#5fae8b"/></g>`,
         on: (() => Array.from({ length: 11 }, (_, i) => `<path d="M-2.200 -3.500C-4 -8 -3.600 -13 0 -13C3.600 -13 4 -8 2.200 -3.500Z" transform="translate(20 13) rotate(${f1(i * 4 % 11 / 11 * 360)})" fill="${W}" stroke="${K}" stroke-width="1.100"/>`).join('') + `<circle cx="20" cy="13" r="4.600" fill="#ffb03b" stroke="${K}" stroke-width="1.200"/><circle cx="19" cy="12" r="1.700" fill="#ffe28a"/>`)() },
-      wear: { me: { bannerArt: banner, c1: '#1a1038', c2: '#4b2a94', plate: 'none', deco: 'daisyflower', font: 'bebas', fill: 'fade', n1: '#ffffff', n2: '#c9a8ff', effect: 'daisydrift', frame: 'daisies' }, pet: { kind: 'mouse', coat: 'dusk', name: 'Country Mouse' }, trim: 'ribbon' } });
+      wear: { me: { bannerArt: banner, c1: '#1a1038', c2: '#4b2a94', plate: 'none', deco: 'daisyflower', font: 'bebas', fill: 'fade', n1: '#ffffff', n2: '#c9a8ff', effect: 'daisydrift', frame: 'butterflies' }, pet: { kind: 'mouse', coat: 'dusk', name: 'Country Mouse' }, trim: 'ribbon' } });
   theme({
     id: 'daisy', name: 'Violet daisies', about: 'White daisies, violet rain and fireworks over a night pool. Dresses your card, the dock and the pet as well.',
     looks: { phonebox: look('Phone box', 'phonebox.jpg', 'rain', 'phonebox'), nightpool: look('Night pool', 'nightpool.jpg', 'daisydrift', 'nightpool') },
     banner: { phonebox: { name: 'Phone box', draw: scene('phonebox.jpg') }, nightpool: { name: 'Night pool', draw: scene('nightpool.jpg') }, fireworks: { name: 'Fireworks', draw: scene('fireworks.jpg') }, moonwings: { name: 'Butterflies', draw: scene('butterflies.jpg') }, rainstreet: { name: 'Rainy street', draw: scene('rainstreet.jpg') }, coffeebar: { name: 'Coffee', draw: counter } },
     deco: { daisyflower: { name: 'Daisy', draw: flower }, daisycup: { name: 'Coffee', draw: coffee } },
     plate: { daisysmoke: { name: 'Daisy blast', draw: plate } },
-    frame: { daisies: { name: 'Daisies', draw: edge } },
+    frame: { daisies: { name: 'Daisies', draw: edge }, butterflies: { name: 'Butterflies', draw: wings } },
     effect: { daisydrift: { name: 'Daisy petals', icon: 'flower-2', n: 20, wide: 44, draw: drift } },
     trim: { ribbon: { name: 'Ribbon', draw: band, front: ends } },
     pet: { mouse: { name: 'Country mouse', about: 'The country mouse, who likes a quiet life and carries a daisy. Nods to music, sits up when someone calls, and sleeps late at night.', coats: COAT, svg: mouse, w: 88, h: 62, fidget: ['wink', 'sniff', 'twitch'] } },
