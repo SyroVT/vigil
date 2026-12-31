@@ -206,7 +206,7 @@ async function onClip(c) {
 const refreshWeather = () => { if (!DEMO && S.city) web.weather(S.city).then(w => set({ weather: w })).catch(() => {}); };
 const redock = () => set({ dock: L.dockItems(S.pins, live.windows) });
 const iconCache = new Map(); let appList;
-let blank; const blankPage = size => blank || (blank = (async () => { const f = path.join(app.getPath('userData'), 'nothing.vigilnone'); fs.writeFileSync(f, ''); return ask('icon', { path: f, size }); })().catch(() => null));
+const blanks = {}; const blankPage = size => blanks[size] || (blanks[size] = (async () => { const f = path.join(app.getPath('userData'), 'nothing.vigilnone'); fs.writeFileSync(f, ''); return ask('icon', { path: f, size }); })().catch(() => null));
 
 // ---- Everything the screens can ask for
 // First run: start with the apps already pinned to the Windows taskbar.
@@ -277,11 +277,11 @@ const actions = {
   pinApp: a => { cfg({ pins: S.pins.some(p => p.id === a.id) ? S.pins.filter(p => p.id !== a.id) : [...S.pins, { id: a.id, exe: a.exe || null, name: a.name }] }); redock(); },
   launch: id => { launch(id); }, apps: async () => appList || (appList = DEMO ? demo.apps : await ask('apps')), files: q => DEMO ? demo.files.filter(f => f.name.toLowerCase().includes(q.toLowerCase())) : ask('files', { q }),
   icon: async (id, hwnd, size = 96) => {
-    if (DEMO) return null; const file = f => /^[a-z]:\\/i.test(f || ''), p = file(id) ? id : `shell:AppsFolder\\${id}`; if (iconCache.has(p)) return iconCache.get(p);
+    if (DEMO) return null; const file = f => /^[a-z]:\\/i.test(f || ''), p = file(id) ? id : `shell:AppsFolder\\${id}`, key = `${size} ${p}`; if (iconCache.has(key)) return iconCache.get(key);
     const from = q => ask('icon', { path: q, size, hwnd }).catch(async e => { if (!file(q)) throw e; const i = await app.getFileIcon(q, { size: 'large' }); if (i.isEmpty()) throw e; return i.toDataURL(); });
     // Windows answers with a blank page when it has no icon for something. The program itself usually has one; failing that, the first letter looks better.
     const find = async () => { const i = await from(p), none = await blankPage(size); if (i !== none) return i; const exe = (S.pins.find(x => x.id === id) || {}).exe; if (!file(exe) || !fs.existsSync(exe)) return null; const j = await from(exe); return j === none ? null : j; };
-    iconCache.set(p, find().catch(() => { setTimeout(() => iconCache.delete(p), 5000); return null; })); return iconCache.get(p);
+    iconCache.set(key, find().catch(() => { setTimeout(() => iconCache.delete(key), 5000); return null; })); return iconCache.get(key);
   },
   places: web.places, pickPhoto: async () => (await pickImages(false, true))[0] || null, pickMe, pasteMe, dropMe: p => wearFile('picture', String(p)), changePicture: () => { actions.studio('card'); setTimeout(() => pickMe('picture').catch(fault), 450); },
   peekTaskbar: () => { ask('taskbar', { hide: false }).catch(() => {}); clearTimeout(actions.t); actions.t = setTimeout(() => { if (S.taskbar && live.desk) ask('taskbar', { hide: true }).catch(() => {}); }, 9000); }, pickPhotos: async () => { const p = await pickImages(true); if (p.length) cfg({ photos: [...S.photos, ...p].slice(-30) }); }, pickBoard: () => pickImages(true),
