@@ -103,7 +103,7 @@ const inkEl = document.getElementById('ink'); let inkOf = null; const inkIn = ()
 // Tell the main process which part of this see-through window takes clicks.
 function zones() {
   const tuck = isle.classList.contains('tuck') && !open && !st.peek, w = open ? 660 : st.peek ? (st.peek.kind === 'call' ? 480 : 440) : 250, ht = open ? HEIGHT[tab] : st.peek ? 84 : 34;
-  inkEl.className = open ? 'on' : st.peek ? 'on small' : '';
+  inkEl.className = open ? 'on' : st.peek ? 'on small' : ''; document.body.classList.toggle('still', !inkEl.className);
   api.run('zone', ['island', [tuck ? { x: 265, y: 0, w: 250, h: 6 } : { x: (780 - w) / 2, y: 0, w, h: ht + (open ? 64 : st.peek ? 48 : 10) }]]);
 }
 function tuck() { const f = st.front || {}; isle.classList.toggle('tuck', st.cfg.islandTuck && !!(f.top || (f.max && !f.mine)) && !open && !st.peek && !(st.call && st.call.state === 'live') && !st.timer); zones(); humming(); }

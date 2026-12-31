@@ -7,6 +7,7 @@ const ADD = { sets: [], plate: {}, deco: {}, frame: {}, effect: {}, banner: {}, 
 /* theme({
      id, name,                       the group on the Looks page. The page root gets the classes t-<id> and l-<look>.
      css,                            styles for every page. Start each rule with .t-<id> or .l-<look>.
+                                     body gets .still while nobody can see the page; stop anything that loops
      looks: { id: {                  the same fields as LOOKS in scenes.js, plus:
        wall(c, w, h, rnd),           paints the wallpaper on a canvas, in place of `art` (a 2560x1440 file in assets/art)
        font,                         the big lettering, a font-family you declare in css
@@ -33,7 +34,7 @@ function theme(t) {
   for (const k of ['plate', 'deco', 'frame', 'effect', 'banner', 'trim', 'pet', 'font']) Object.assign(ADD[k], t[k]);
   if (t.css) document.head.append(Object.assign(document.createElement('style'), { textContent: t.css }));
 }
-const art = (w, h, inner, cls = '') => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('viewBox', `0 0 ${w} ${h}`); e.setAttribute('width', w); e.setAttribute('height', h); if (cls) e.setAttribute('class', cls); e.setAttribute('aria-hidden', 'true'); e.innerHTML = inner; return e; };
+const art = (w, h, inner, cls = '') => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('viewBox', `0 0 ${w} ${h}`); e.setAttribute('width', w); e.setAttribute('height', h); e.setAttribute('preserveAspectRatio', 'xMidYMid slice'); if (cls) e.setAttribute('class', cls); e.setAttribute('aria-hidden', 'true'); e.innerHTML = inner; return e; };
 const lookOn = () => LOOKS[st.cfg.look] || LOOKS.omen;
 const names = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.name]));
 
