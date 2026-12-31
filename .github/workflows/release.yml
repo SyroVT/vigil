@@ -1,0 +1,40 @@
+# Every merge to main becomes a release that installed copies of Vigil can update to.
+name: Release
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', 'test/**', '.github/**', 'README.md']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - name: Check that every script can be read
+        run: for f in main.js preload.js lib/*.js ui/*.js; do node --check "$f"; done
+      - name: Pick the version
+        run: node build/version.js
+      - run: sudo apt-get update && sudo apt-get install -y nsis
+      - run: npm run package -- --public
+      # The new version number lives on the tag only, so nothing is ever pushed to main.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git diff --quiet || git commit -qam "Vigil $tag"
+          git tag "$tag"
+          git push origin "$tag"
+          gh release create "$tag" dist/Vigil-Setup.exe --verify-tag --latest --generate-notes --title "Vigil ${tag#v}"
