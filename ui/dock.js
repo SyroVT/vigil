@@ -20,7 +20,7 @@ function draw() {
   trim(); if (!pet.style.left) pet.style.left = dock.getBoundingClientRect().right - 106 - petKind().w + 'px'; zones();
 }
 function zones() { const r = dock.getBoundingClientRect(), W = innerWidth, wd = dock.offsetWidth, x = (W - wd) / 2, z = away ? [{ x: x - 60, y: 330 - reach, w: wd + 120, h: reach }] : [{ x, y: 234, w: wd, h: 96 }]; if (!away && st.cfg.pet.on) { const p = parseFloat(pet.style.left) || 0; const k = petKind(); z.push({ x: p + 8, y: 250 - k.h, w: k.w - 6, h: k.h }); } if (!menu.hidden) z.push({ x: x, y: 80, w: wd, h: 180 }); api.run('zone', ['dock', z]); }
-function tuck() { const f = st.front || {}; const a = !over && !fresh && menu.hidden && (st.cfg.dockShow === 'near' || (st.cfg.dockShow === 'free' && !!f.dock)); reach = f.dock ? 5 : 46; if (a !== away) { away = a; document.body.classList.toggle('away', a); } zones(); }
+function tuck() { const f = st.front || {}; const a = !over && !fresh && menu.hidden && (st.cfg.dockShow === 'near' || (st.cfg.dockShow === 'free' && !!f.dock)); reach = f.dock ? 5 : 46; if (a !== away) { away = a; document.body.classList.toggle('away', a); document.body.classList.toggle('still', a); } zones(); }
 // Icons swell towards the pointer, the way the Mac dock does.
 dock.addEventListener('pointermove', e => { for (const t of dock.querySelectorAll('.t:not(.x)')) { const r = t.getBoundingClientRect(), d = Math.abs(e.clientX - r.left - r.width / 2); t.style.setProperty('--z', (1 + .34 * Math.max(0, Math.cos(Math.min(1, d / 120) * Math.PI / 2))).toFixed(3)); } });
 dock.addEventListener('pointerleave', () => dock.querySelectorAll('.t').forEach(t => t.style.removeProperty('--z')));
