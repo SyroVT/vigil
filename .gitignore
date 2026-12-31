@@ -3,3 +3,4 @@ dist/
 personal.json
 *.damaged
 mono_crash*
+build/wallpapers/src/

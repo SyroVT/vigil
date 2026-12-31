@@ -18,7 +18,7 @@ const file = () => path.join(app.getPath('userData'), 'vigil.json');
 const defaults = () => ({
   welcomed: true, look: 'omen', photo: null, fx: true, glass: 'smoked', eyes: 'inked', font: 'standard', units: 24,
   taskbar: true, pinned: false, me: { name: os.userInfo().username || 'You', line: 'Watching everything', picture: null }, islandTuck: true, dockShow: 'near', guides: true, sound: { style: 'wave', at: 'bottom', size: 'mid', color: null, pill: true }, login: true, winkey: true, browserMusic: false, peeks: true, quietApps: [],
-  pet: { on: true, name: 'Soot', coat: 'ink' }, city: { name: 'Johannesburg', lat: -26.2, lon: 28.04 },
+  pet: { on: true, name: 'Soot', coat: 'ink', kind: 'crow' }, trim: 'none', plain: null, city: { name: 'Johannesburg', lat: -26.2, lon: 28.04 },
   widgets: [
     { id: 'w1', type: 'profile', side: 'l', x: 48, y: 64 }, { id: 'w2', type: 'habits', side: 'l', x: 48, y: 606 }, { id: 'w3', type: 'weather', side: 'l', x: 48, y: 776 },
     { id: 'w4', type: 'clock', side: 'l', x: 388, y: 60 }, { id: 'w5', type: 'discord', side: 'l', x: 388, y: 252 }, { id: 'w6', type: 'claude', side: 'l', x: 388, y: 776 }],
@@ -236,7 +236,7 @@ function fitWall() {
   } catch (e) { fault(e); set({ wall: null }); }
 }
 // Vigil keeps its own copy, so moving or deleting the original never empties the card.
-const wear = async (which, ext, put) => { const dir = path.join(app.getPath('userData'), 'me'), p = path.join(dir, `${which}-${Date.now()}.${ext}`); await fs.promises.mkdir(dir, { recursive: true }); await put(p); shrink(p, p, 1100, 1100); cfg({ me: { ...S.me, [which]: p, ...(which === 'picture' ? { px: 50, py: 50, zoom: 1 } : {}) } }); for (const f of await fs.promises.readdir(dir)) if (f.startsWith(which + '-') && f !== path.basename(p)) fs.promises.unlink(path.join(dir, f)).catch(() => {}); return true; };
+const wear = async (which, ext, put) => { const dir = path.join(app.getPath('userData'), 'me'), p = path.join(dir, `${which}-${Date.now()}.${ext}`); await fs.promises.mkdir(dir, { recursive: true }); await put(p); shrink(p, p, 1100, 1100); cfg({ me: { ...S.me, [which]: p, ...(which === 'picture' ? { px: 50, py: 50, zoom: 1 } : { bannerArt: null }) } }); for (const f of await fs.promises.readdir(dir)) if (f.startsWith(which + '-') && f !== path.basename(p)) fs.promises.unlink(path.join(dir, f)).catch(() => {}); return true; };
 const PIC = /\.(jpe?g|png|webp|gif|avif)$/i, wearFile = (which, from) => PIC.test(from) && wear(which, path.extname(from).slice(1).toLowerCase(), to => fs.promises.copyFile(from, to));
 const pickMe = async which => { const p = (await pickImages(false))[0]; if (p) await wearFile(which === 'banner' ? 'banner' : 'picture', p); };
 const pasteMe = async () => { for (const i of await clipboard.read().catch(() => [])) { const t = i.types.find(x => x.startsWith('image/')); if (!t) continue; const img = nativeImage.createFromBuffer(Buffer.from(await (await i.getType(t)).arrayBuffer())); if (!img.isEmpty()) return wear('picture', 'png', to => fs.promises.writeFile(to, img.toPNG())); } return false; };

@@ -41,3 +41,6 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
 :root { --k: #070305; --cel: linear-gradient(118deg, var(--smoke) 0 41%, transparent 41.2%); --drop: 0 0 0 2.5px var(--k), 6px 7px 0 0 rgba(7,3,5,.78); }
 .b { border-radius: 6px; } .cnt { background: var(--accent); color: var(--onaccent); border-radius: 5px; font: 700 12.5px/19px var(--body); padding: 0 7px; flex: none; }
 :root.flat { --glass: color-mix(in srgb, var(--tint) 93%, transparent); } :root.flat .w { backdrop-filter: none; }
+
+/* Flipbooks: see flips() in themes.js */
+.flip { visibility: hidden; overflow: hidden; } .flip.go { visibility: visible; } .flip image { transform-box: fill-box; } .flip.go image { animation: flip var(--t) steps(var(--n)) both; } @keyframes flip { to { transform: translateX(-100%); } }
