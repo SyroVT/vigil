@@ -81,6 +81,7 @@ static class Program {
     running = false; WinKey.Want = false; WinKey.Sync(true);
     try { if (taskbarHidden) Taskbar(false); } catch { }
     try { if (warm) Warm(false); } catch { }
+    try { lock (began) if (hushed.Count > 0) Unhush(h => true); } catch { }
   }
 
   static string S(Dictionary<string, object> m, string k) { object v; return m.TryGetValue(k, out v) && v != null ? v.ToString() : null; }
@@ -103,6 +104,8 @@ static class Program {
       case "volume": Audio.SetMaster(0, (float)N(m, "v")); PollAudio(); return true;
       case "mute": Audio.MuteMaster(0, B(m, "on")); PollAudio(); return true;
       case "mic": Audio.MuteMaster(1, B(m, "on")); PollAudio(); return true;
+      case "call.mute": return CallMute(S(m, "app"), B(m, "on"));
+      case "call.deafen": return CallDeafen(S(m, "app"), B(m, "on"));
       case "app.volume": Audio.SetApp(S(m, "app"), (float)N(m, "v")); return true;
       case "window.show": ShowWin(H(m)); return true;
       case "window.min": Native.ShowWindow(H(m), 6); return true;
@@ -111,7 +114,7 @@ static class Program {
       case "apps": return Apps();
       case "files": return Files(S(m, "q"));
       case "dismiss": Notifications.Remove(uint.Parse(S(m, "nid"))); return true;
-      case "press": return Buttons.Press(S(m, "app"), ((IEnumerable)m["names"]).Cast<object>().Select(x => x.ToString()).ToArray());
+      case "press": return Buttons.Press(S(m, "app"), B(m, "exe"), ((IEnumerable)m["names"]).Cast<object>().Select(x => x.ToString()).ToArray());
       case "brightness.get": return Bright.Get();
       case "brightness.set": Bright.Set(N(m, "v")); return true;
       case "keys.copyinfo": return null;
@@ -183,7 +186,45 @@ static class Program {
             if (InUse(a) && Real(n.Replace('#', '\\'), Since(a), false)) live.Add(D("id", n.Replace('#', '\\'), "since", Since(a)));
       }
     }
-    Emit("mic", live);
+    // Windows keeps no such record for some apps, the new Discord among them, so also ask who is recording at this moment.
+    Exception bad = null; try { live.InsertRange(0, Talking()); } catch (Exception e) { bad = e; }
+    Emit("mic", live); if (bad != null) throw new Exception("Could not read who is using the microphone. " + Root(bad));
+  }
+  static readonly Dictionary<string, double> began = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+  static readonly HashSet<string> hushed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  static List<object> Talking() {
+    lock (began) {
+      var by = Audio.Voices(1).Where(v => v.Active).GroupBy(v => v.Path, StringComparer.OrdinalIgnoreCase).ToList(); var list = new List<object>();
+      foreach (string gone in began.Keys.Where(k => !by.Any(g => string.Equals(g.Key, k, StringComparison.OrdinalIgnoreCase))).ToList()) began.Remove(gone);
+      foreach (var g in by) {
+        if (!began.ContainsKey(g.Key)) began[g.Key] = Math.Round((DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds);
+        list.Add(D("id", g.Key, "since", began[g.Key], "muted", g.All(v => Audio.Muted(v.Dev)), "deaf", hushed.Contains(g.Key)));
+      }
+      // Windows remembers a silenced app, so give its sound back once the call is over, or the next one would be silent too.
+      if (hushed.Any(h => !began.ContainsKey(h))) Unhush(h => !began.ContainsKey(h));
+      return list;
+    }
+  }
+  static void Unhush(Func<string, bool> which) {
+    var outs = Audio.Voices(0);
+    foreach (string h in hushed.Where(which).ToList()) { var mine = outs.Where(v => string.Equals(v.Path, h, StringComparison.OrdinalIgnoreCase)).ToList(); if (mine.Count == 0) continue; foreach (var v in mine) Audio.Mute(v, false); hushed.Remove(h); }
+  }
+  // Mutes the microphone the call is really using, which need not be the default one.
+  static object CallMute(string app, bool on) {
+    var mine = Audio.Voices(1).Where(v => v.Active && string.Equals(v.Path, app, StringComparison.OrdinalIgnoreCase)).ToList();
+    if (mine.Count == 0) Audio.MuteMaster(1, on); else foreach (var v in mine) Audio.Mute(v.Dev, on);
+    PollAudio(); PollMic(); return true;
+  }
+  static object CallDeafen(string app, bool on) {
+    lock (began) {
+      if (!on) Unhush(h => string.Equals(h, app, StringComparison.OrdinalIgnoreCase));
+      else {
+        var mine = Audio.Voices(0).Where(v => string.Equals(v.Path, app, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (mine.Count == 0) throw new Exception("That call is not playing any sound to switch off.");
+        hushed.Add(app); foreach (var v in mine) Audio.Mute(v, true);
+      }
+    }
+    PollMic(); return true;
   }
   // An app that crashed mid-call leaves its record open for ever. Believe one only if that very app is running and was already running when it opened the mic.
   static bool Real(string id, double since, bool packaged) {
@@ -475,7 +516,7 @@ static class Notifications {
 
 // ---- Presses a named button in an app's own window or in its pop-up, the way a screen reader does.
 static class Buttons {
-  public static object Press(string app, string[] names) {
+  public static object Press(string app, bool exeOnly, string[] names) {
     var asm = Assembly.Load("UIAutomationClient, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35");
     var ty = Assembly.Load("UIAutomationTypes, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35");
     Type AE = asm.GetType("System.Windows.Automation.AutomationElement"), scope = ty.GetType("System.Windows.Automation.TreeScope");
@@ -487,7 +528,7 @@ static class Buttons {
     foreach (dynamic w in root.FindAll(kids, all)) {
       string cls, exe, title;
       try { cls = w.Current.ClassName; title = w.Current.Name ?? ""; exe = Native.ProcName((uint)(int)w.Current.ProcessId) ?? ""; } catch { continue; }
-      bool own = exe.IndexOf(app, StringComparison.OrdinalIgnoreCase) >= 0 || title.IndexOf(app, StringComparison.OrdinalIgnoreCase) >= 0;
+      bool own = exe.IndexOf(app, StringComparison.OrdinalIgnoreCase) >= 0 || !exeOnly && title.IndexOf(app, StringComparison.OrdinalIgnoreCase) >= 0;
       bool toast = cls == "Windows.UI.Core.CoreWindow" && exe.IndexOf("ShellExperienceHost", StringComparison.OrdinalIgnoreCase) >= 0;
       if (!own && !toast) continue;
       if (toast) {
@@ -658,6 +699,34 @@ static class Audio {
       if (path != null) yield return new KeyValuePair<string, Native.IAudioSessionControl2>(path, c);
     }
   }
+  // Every sound session on every working speaker (0) or microphone (1), with the program that owns it. Discord need not use the default one.
+  public class Voice { public string Path; public bool Active; public Native.IMMDevice Dev; public Native.ISimpleAudioVolume Vol; }
+  static Native.IAudioEndpointVolume End(Native.IMMDevice d) { Guid g = new Guid("5CDF2C82-841E-4546-9722-0CF74078229A"); object o; Marshal.ThrowExceptionForHR(d.Activate(ref g, 23, IntPtr.Zero, out o)); return (Native.IAudioEndpointVolume)o; }
+  public static bool Muted(Native.IMMDevice d) { bool m; End(d).GetMute(out m); return m; }
+  public static void Mute(Native.IMMDevice d, bool on) { Marshal.ThrowExceptionForHR(End(d).SetMute(on, ref none)); }
+  public static void Mute(Voice v, bool on) { Marshal.ThrowExceptionForHR(v.Vol.SetMute(on, ref none)); }
+  public static List<Voice> Voices(int flow) {
+    var list = new List<Voice>(); Dictionary<uint, uint> parents = null;
+    var en = (Native.IMMDeviceEnumerator)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")));
+    Native.IMMDeviceCollection all; Marshal.ThrowExceptionForHR(en.EnumAudioEndpoints(flow, 1, out all)); uint n; Marshal.ThrowExceptionForHR(all.GetCount(out n));
+    for (uint i = 0; i < n; i++) {
+      Native.IMMDevice dev; object o; Guid g = new Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F");
+      // One odd device must not hide the calls on the others.
+      if (all.Item(i, out dev) != 0 || dev.Activate(ref g, 23, IntPtr.Zero, out o) != 0) continue;
+      Native.IAudioSessionEnumerator ses; int c; if (((Native.IAudioSessionManager2)o).GetSessionEnumerator(out ses) != 0 || ses.GetCount(out c) != 0) continue;
+      for (int k = 0; k < c; k++) {
+        object q; if (ses.GetSession(k, out q) != 0) continue; var ctl = q as Native.IAudioSessionControl2; if (ctl == null) continue;
+        uint pid; int st; if (ctl.GetProcessId(out pid) < 0 || pid == 0 || ctl.GetState(out st) != 0 || st == 2) continue;
+        string path = Native.ProcPath(pid);
+        for (int up = 0; up < 6 && path != null && path.EndsWith("\\msedgewebview2.exe", StringComparison.OrdinalIgnoreCase); up++) {
+          if (parents == null) parents = Native.Parents(); uint p; if (!parents.TryGetValue(pid, out p)) break;
+          string above = Native.ProcPath(p); if (above == null) break; pid = p; path = above;
+        }
+        if (path != null) list.Add(new Voice { Path = path, Active = st == 1, Dev = dev, Vol = (Native.ISimpleAudioVolume)q });
+      }
+    }
+    return list;
+  }
   public static List<object> Apps() {
     var seen = new Dictionary<string, object>();
     foreach (var s in Sessions()) { if (seen.ContainsKey(s.Key)) continue; float v; ((Native.ISimpleAudioVolume)s.Value).GetMasterVolume(out v); seen[s.Key] = Program.D("app", s.Key, "v", Math.Round(v, 2)); }
@@ -769,7 +838,9 @@ static class Native {
   [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
   public interface IShellItemImageFactory { [PreserveSig] int GetImage(SIZE s, int f, out IntPtr h); }
   [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-  public interface IMMDeviceEnumerator { [PreserveSig] int EnumAudioEndpoints(int f, int m, out IntPtr o); [PreserveSig] int GetDefaultAudioEndpoint(int f, int r, out IMMDevice d); }
+  public interface IMMDeviceEnumerator { [PreserveSig] int EnumAudioEndpoints(int f, int m, out IMMDeviceCollection o); [PreserveSig] int GetDefaultAudioEndpoint(int f, int r, out IMMDevice d); }
+  [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  public interface IMMDeviceCollection { [PreserveSig] int GetCount(out uint n); [PreserveSig] int Item(uint i, out IMMDevice d); }
   [ComImport, Guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
   public interface IAudioClient {
     [PreserveSig] int Initialize(int mode, uint flags, long buffer, long period, IntPtr format, IntPtr session); [PreserveSig] int GetBufferSize(out uint n); [PreserveSig] int GetStreamLatency(out long l); [PreserveSig] int GetCurrentPadding(out uint n);
@@ -798,5 +869,16 @@ static class Native {
     [PreserveSig] int j(out IntPtr p); [PreserveSig] int k(out IntPtr p); [PreserveSig] int GetProcessId(out uint pid);
   }
   [ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-  public interface ISimpleAudioVolume { [PreserveSig] int SetMasterVolume(float v, ref Guid g); [PreserveSig] int GetMasterVolume(out float v); }
+  public interface ISimpleAudioVolume { [PreserveSig] int SetMasterVolume(float v, ref Guid g); [PreserveSig] int GetMasterVolume(out float v); [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool m, ref Guid g); [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool m); }
+
+  // Which program started which, so sound made by a web view can be traced to the app it belongs to.
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct PROCESSENTRY32 { public uint size, usage, pid; public IntPtr heap; public uint module, threads, parent; public int pri; public uint flags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string exe; }
+  [DllImport("kernel32")] static extern IntPtr CreateToolhelp32Snapshot(uint f, uint pid);
+  [DllImport("kernel32", CharSet = CharSet.Unicode, EntryPoint = "Process32FirstW")] static extern bool Process32First(IntPtr s, ref PROCESSENTRY32 e);
+  [DllImport("kernel32", CharSet = CharSet.Unicode, EntryPoint = "Process32NextW")] static extern bool Process32Next(IntPtr s, ref PROCESSENTRY32 e);
+  public static Dictionary<uint, uint> Parents() {
+    var d = new Dictionary<uint, uint>(); IntPtr s = CreateToolhelp32Snapshot(2, 0); if (s == new IntPtr(-1)) return d;
+    try { var e = new PROCESSENTRY32(); e.size = (uint)Marshal.SizeOf(typeof(PROCESSENTRY32)); for (bool ok = Process32First(s, ref e); ok; ok = Process32Next(s, ref e)) d[e.pid] = e.parent; } finally { CloseHandle(s); }
+    return d;
+  }
 }

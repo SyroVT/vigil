@@ -19,7 +19,7 @@ A dark front page for Windows 10 and 11. It replaces the desktop, the taskbar an
 - **Sound wave:** follows whatever your speakers are playing, along any edge of the screen or as a widget, in seven styles. The sound is measured and thrown away, never recorded.
 - **Top bar:** move the mouse to the top of the screen for music with synced words, messages, calls, a volume for every app, a focus timer, tasks, the last 24 things you copied, a shelf for files, and screen recording.
 - **Dock and Start:** your taskbar pins, open windows, real app icons, and a Start menu on the Windows key.
-- **Calls:** who is in your Discord call and who is talking, with mute, deafen and leave. WhatsApp calls can be muted, answered and left.
+- **Calls:** who is in your Discord call and who is talking, with mute, deafen and leave. The same buttons are on your card. WhatsApp calls can be muted, answered and left.
 - **A crow** who lives on the dock.
 - **Games first:** everything hides, stops drawing and lets go of the keyboard while a game is full screen.
 
