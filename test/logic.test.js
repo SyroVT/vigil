@@ -25,6 +25,18 @@ t('dock uses the names people know and joins helpers to their app', () => {
   const d = L.dockItems([{ id: 'C:\\Steam\\steam.exe', exe: 'C:\\Steam\\steam.exe', name: 'Steam' }], [{ hwnd: '1', exe: 'C:\\Steam\\bin\\steamwebhelper.exe', title: 'Steam' }, { hwnd: '2', exe: 'G:\\u\\upc.exe', title: 'x' }, { hwnd: '3', aumid: 'windows.immersivecontrolpanel_cw5n1h2txyewy!x', title: 'Settings' }, { hwnd: '4', exe: 'C:\\W\\LockApp.exe', title: 'Lock' }]);
   a.deepEqual(d.map(x => x.name), ['Steam', 'Ubisoft Connect', 'Settings']); a.equal(d[0].wins.length, 1);
 });
+t('a widget waits on monitor 1 until its own monitor is there', () => {
+  const P = require('../ui/place.js'), w = { id: 'a', side: 'l', x: 40, y: 60 }, v = P.send({ ...w, id: 'b' }, 2), ids = (me, n) => P.here([w, v], me, n).map(x => x.id);
+  a.deepEqual(ids(1, 1), ['a', 'b']); a.deepEqual(ids(1, 2), ['a']); a.deepEqual(ids(2, 2), ['b']);
+  // Each monitor remembers its own place, so unplugging and plugging back in puts it where it was on both.
+  const m = P.move(v, 2, { side: 'r', x: 10, y: 20 }); a.deepEqual([P.spot(m, 1).x, P.spot(m, 2).x, P.spot(m, 2).side], [40, 10, 'r']); a.equal(P.spot(v, 2).x, 40);
+  const n = P.move(m, 1, { side: 'l', x: 99, y: 5 }); a.deepEqual([P.spot(n, 1).x, P.spot(n, 2).x, n.screen], [99, 10, 2]);
+});
+t('a game only covers the monitor it is on', () => {
+  const one = [0, 0, 2560, 1440], two = [-1920, 200, 0, 1280];
+  a.equal(L.monitorAt(one, [one, two]), 1); a.equal(L.monitorAt(two, [one, two]), 2); a.equal(L.monitorAt([2560, 0, 4480, 1080], [one, two]), 3); a.equal(L.monitorAt(two, [one, null]), 3);
+  a.ok(L.covers(1, 1) && !L.covers(1, 2) && L.covers(0, 1) && L.covers(0, 2) && !L.covers(3, 1));
+});
 t('schedules', () => {
   const now = Date.UTC(2026, 11, 31, 16, 0);
   a.equal(L.nextRun('25 5,11,17 * * *', now), Date.UTC(2026, 11, 31, 17, 25)); a.equal(L.nextRun('CRON_TZ=Africa/Johannesburg 49 6 * * *', now), Date.UTC(2027, 0, 1, 4, 49)); a.equal(L.nextRun('0 9 * * 1-5', now), Date.UTC(2027, 0, 1, 9, 0)); a.equal(L.nextRun('*/15 * * * *', now), now + 9e5);
