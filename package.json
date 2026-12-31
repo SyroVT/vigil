@@ -21,6 +21,7 @@
     "@fontsource/metal-mania": "^6.0.0",
     "@fontsource/mochiy-pop-one": "^6.0.1",
     "@fontsource/pirata-one": "^6.0.0",
+    "@fontsource/shippori-mincho": "^6.0.1",
     "@fontsource/space-mono": "^6.0.2",
     "electron": "^45.8.3",
     "lucide-static": "^1.98.0",

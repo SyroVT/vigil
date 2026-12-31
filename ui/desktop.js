@@ -23,7 +23,7 @@ function place() {
 // A banner makes the card taller, so whatever sits under it makes room. Saved places are not touched.
 const grow = new ResizeObserver(() => settle());
 function settle() {
-  if (arranging) return; const w = st.cfg.widgets.find(x => x.type === 'profile'), e = w && els.get(w.id); if (!e) return; const r = e.getBoundingClientRect(); let floor = r.bottom + (me().frame === 'none' ? 14 : 34);
+  if (arranging) return; const w = st.cfg.widgets.find(x => x.type === 'profile'), e = w && els.get(w.id); if (!e) return; const r = e.getBoundingClientRect(); let floor = r.bottom + (me().frame === 'none' ? 14 : (ADD.frame[me().frame] || {}).hang || 34);
   for (const x of st.cfg.widgets.filter(x => x !== w && x.y > w.y + 200).sort((a, b) => a.y - b.y)) { const o = els.get(x.id); if (!o) continue; const q = o.getBoundingClientRect(); if (q.right <= r.left || q.left >= r.right) continue; const y = Math.max(x.y, floor); o.style.top = Math.min(y, innerHeight - 60) + 'px'; if (y > x.y) floor = y + q.height + 14; else break; }
 }
 function grab(ev, id) {

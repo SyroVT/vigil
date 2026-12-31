@@ -38,4 +38,4 @@ const SHAPE = {
   dots(g, p, L, H) { const n = p.length, s = L / n, d = Math.min(s * .56, 9), y = d * 1.7, rows = Math.max(2, Math.floor(H / y)); for (let i = 0; i < n; i++) { const k = 1 + Math.round(p[i] * (rows - 1)); for (let r = 0; r < k; r++) { g.globalAlpha = .4 + .6 * r / rows; g.fillRect(i * s + (s - d) / 2, r * y + 1, d, d); } } g.globalAlpha = 1; },
   twin(g, p, L, H) { const n = p.length, s = L / n, b = Math.max(1, H * .02); g.beginPath(); for (let i = 0; i < n; i++) { const h2 = b + p[i] * (H / 2 - b); g.rect(i * s + s * .24, H / 2 - h2, s * .52, h2 * 2); } g.fill(); },
 };
-const soundLook = () => ({ style: st.cfg.sound.style, color: st.cfg.sound.color || LOOKS[st.cfg.look].accent });
+const soundLook = () => ({ style: st.cfg.sound.style, color: st.cfg.sound.color || LOOKS[st.cfg.look].hum || LOOKS[st.cfg.look].accent });

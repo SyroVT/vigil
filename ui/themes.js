@@ -1,7 +1,7 @@
 /* Themes. A look is a wallpaper and its colours; a theme is a look that also dresses the card, the dock and the pet.
    Each theme is one file in ui/themes that calls theme({ ... }) once. Loaded on every page, straight after scenes.js. */
 const THEME_FILES = [
-  'pets',
+  'pets', 'japan',
 ];
 const ADD = { sets: [], plate: {}, deco: {}, frame: {}, effect: {}, banner: {}, trim: {}, pet: {}, font: {} };
 /* theme({
@@ -11,6 +11,7 @@ const ADD = { sets: [], plate: {}, deco: {}, frame: {}, effect: {}, banner: {}, 
      looks: { id: {                  the same fields as LOOKS in scenes.js, plus:
        wall(c, w, h, rnd),           paints the wallpaper on a canvas, in place of `art` (a 2560x1440 file in assets/art)
        live,                         small flipbooks laid over `art`, see flips() below. They play when their svg gets the class go
+       hum,                          the sound wave's colour, the accent if left out
        font,                         the big lettering, a font-family you declare in css
        mark: { on, off },            replaces the little eye that counts things. SVG on a 40 x 26 page.
        band,                         the frame that edges the top bar and Start
@@ -19,6 +20,7 @@ const ADD = { sets: [], plate: {}, deco: {}, frame: {}, effect: {}, banner: {}, 
      deco:   { id: { name, draw(look) } },        around the picture, 130 x 130, the picture is a 78 circle in the middle
      plate:  { id: { name, draw(look) } },        behind the name, 300 x 96, fades out to the left
      frame:  { id: { name, draw(w, h, { flip, band, look }) } },  the card's top edge, its bottom edge (flip), or a `band`
+                                     `hang` says how far it reaches below the card, 34 if left out
      effect: { id: { name, icon, n, wide, draw(c, q, dt, t, W, H) } },  drifts on the card (n of them) or the wallpaper (wide)
      trim:   { id: { name, draw(w, h, look), front(w, h, look) } },  on the dock, behind and in front of its icons.
                                      Redrawn when the dock changes width
@@ -31,7 +33,7 @@ const ADD = { sets: [], plate: {}, deco: {}, frame: {}, effect: {}, banner: {}, 
    `look` is the look that is on, with its id, so one piece can serve many looks.
    Every draw returns an element; art() makes an SVG. The pet's svg() and front() return SVG text. Leave out what you do not need. */
 function theme(t) {
-  ADD.sets.push(t); for (const [id, k] of Object.entries(t.looks || {})) LOOKS[id] = { id, ink: 'light', fx: 'none', smoke: 'transparent', ...k, set: t.id };
+  if (t.looks) ADD.sets.push(t); for (const [id, k] of Object.entries(t.looks || {})) LOOKS[id] = { id, ink: 'light', fx: 'none', smoke: 'transparent', ...k, set: t.id };
   for (const k of ['plate', 'deco', 'frame', 'effect', 'banner', 'trim', 'pet', 'font']) Object.assign(ADD[k], t[k]);
   if (t.css) document.head.append(Object.assign(document.createElement('style'), { textContent: t.css }));
 }
