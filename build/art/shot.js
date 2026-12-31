@@ -1,3 +1,0 @@
-// Draws the Reze wallpaper in a browser and saves them: node build/art/shot.js wall out.jpg [quality]
-const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
-(async () => { const [, , n, to, q = .93] = process.argv, b = await chromium.launch(), p = await b.newPage({ viewport: { width: 2560, height: 1440 } }); p.on('console', m => console.log(m.text())); p.on('pageerror', e => console.log('ERR', e.message)); await p.goto('file://' + path.join(__dirname, `reze-${n}.html`)); await p.waitForFunction('window.done'); const u = await p.evaluate(q => done.toDataURL('image/jpeg', q), +q); fs.writeFileSync(to, Buffer.from(u.split(',')[1], 'base64')); await b.close(); })();
