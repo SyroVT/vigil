@@ -2,6 +2,7 @@
    Each theme is one file in ui/themes that calls theme({ ... }) once. Loaded on every page, straight after scenes.js. */
 const THEME_FILES = [
   'pets',
+  'cafe',
 ];
 const ADD = { sets: [], plate: {}, deco: {}, frame: {}, effect: {}, banner: {}, trim: {}, pet: {}, font: {} };
 /* theme({
