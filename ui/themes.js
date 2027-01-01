@@ -1,7 +1,7 @@
 /* Themes. A look is a wallpaper and its colours; a theme is a look that also dresses the card, the dock and the pet.
    Each theme is one file in ui/themes that calls theme({ ... }) once. Loaded on every page, straight after scenes.js. */
 const THEME_FILES = [
-  'pets',
+  'pets', 'daisy',
 ];
 const ADD = { sets: [], plate: {}, deco: {}, frame: {}, effect: {}, banner: {}, trim: {}, pet: {}, font: {} };
 /* theme({

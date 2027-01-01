@@ -9,6 +9,7 @@ A dark front page for Windows 10 and 11. It replaces the desktop, the taskbar an
 ![The Black cat theme](docs/blackcat.jpg)
 ![The Puppy theme](docs/puppy.jpg)
 ![The card editor](docs/card.jpg)
+![The Violet daisies theme](docs/daisy.jpg)
 
 *Screenshots use the built-in demo. The people, songs and messages are made up.*
 
