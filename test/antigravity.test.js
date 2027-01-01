@@ -25,3 +25,11 @@ t('two accounts stay apart, one account in two windows is joined, and stopping i
   a.equal(A.join([{ product: 'Antigravity', email: 'A@x.y', limits: [], chats: [] }, { product: 'Antigravity IDE', email: 'a@x.y', limits: [], chats: [] }]).length, 1);
 });
 t('a refused key is reported, not hidden', async c => { const h = temp(c), s = await server(c, {}); note(h, 'antigravity', s.address().port); const g = new A.Antigravity({ home: h, alive: () => true }); let v; g.on('state', x => { v = x; }); g.on_ = true; await g.look(); a.equal(v.state, 'error'); a.match(v.note, /401/); });
+t('signed out says so, and a plan without limits is told apart from a failed answer', async c => {
+  const h = temp(c), answers = { GetUserStatus: { userStatus: { cascadeModelConfigData: { errorMessage: 'error getting token source: You are not logged into Antigravity.' } } } }, s = await server(c, answers); note(h, 'antigravity', s.address().port);
+  const g = new A.Antigravity({ home: h, alive: () => true }); let v; g.on('state', x => { v = x; }); g.on_ = true;
+  await g.look(); a.equal(v.state, 'out'); a.deepEqual(v.accounts, []); a.ok(!s.asked.includes('RetrieveUserQuotaSummary'));
+  answers.GetUserStatus = { userStatus: { email: 'work@example.com', userTier: { name: 'Team plan' } } }; answers.GetAllCascadeTrajectories = {};
+  await g.look(); a.equal(v.state, 'on'); a.equal(v.accounts[0].none, false);
+  answers.RetrieveUserQuotaSummary = { response: {} }; g.quota.clear(); await g.look(); a.equal(v.accounts[0].none, true); a.deepEqual(v.accounts[0].chats, []);
+});
