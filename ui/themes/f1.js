@@ -42,9 +42,9 @@
   }
   // A race tyre round the picture, in the compound that suits the team.
   const tyre = look => art(130, 130, `<circle cx="66.500" cy="68" r="59" fill="#000" opacity=".35"/>${img('tyre-' + teamOf(look).tyre, 0, 0, 130, 130)}`, 'tyre');
-  function banner(look) {
-    const e = document.createElement('div'); e.className = 'f1ban'; e.style.backgroundImage = `url("../assets/f1/${idOf(look)}-banner.webp")`; return e;
-  }
+  // Card banners: the team's flag in the wind, the start lights counting up, or the wet road by the team's kerb. The car stays on the wallpaper.
+  const ban = inner => { const e = document.createElement('div'); e.className = 'f1ban'; e.innerHTML = inner; return e; }, pic = (n, cls = '', i = 0) => `<i class="${cls}" style="--i:${i};background-image:url('../assets/f1/${n}.webp')"></i>`;
+  const flags = look => ban(pic(idOf(look) + '-flags', 'loop')), track = look => ban(pic(idOf(look) + '-track')), lights = () => ban([0, 1, 2, 3, 4, 5].map(i => pic('lights-' + i, i ? 'lit' : '', i)).join(''));
 
   // Titanium sparks: skid blocks strike the road in bursts, each spark flies back, bounces and dies.
   const roll = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -83,8 +83,8 @@
   theme({
     id: 'f1', name: 'Formula 1', about: 'Pick a team. The wallpaper, your card and the dock change with it, the five red lights hang over the top bar, and the car lives on your dock. Pick any other look to get your own card back. Not connected to Formula 1 or any team.',
     looks: Object.fromEntries(Object.entries(TEAM).map(([k, t]) => ['f1' + k, { name: t.name, team: k, dark: 1, art: `f1-${k}.jpg`, fx: t.fx, at: t.at, tint: t.tint, accent: t.accent, smoke: 'transparent', font: 'Barlow', mark, band: 'f1wings',
-      wear: { me: { bannerArt: 'f1car', c1: t.c1, c2: t.c2, plate: 'f1carbon', deco: 'f1tyre', frame: 'f1wings', font: 'barlow', fill: 'solid', n1: '#ffffff', effect: 'f1sparks' }, pet: { kind: 'racer', coat: k, name: 'Box box' }, trim: 'f1kerb' } }])),
-    banner: { f1car: { name: 'Team car', draw: banner } },
+      wear: { me: { bannerArt: 'f1flags', c1: t.c1, c2: t.c2, plate: 'f1carbon', deco: 'f1tyre', frame: 'f1wings', font: 'barlow', fill: 'solid', n1: '#ffffff', effect: 'f1sparks' }, pet: { kind: 'racer', coat: k, name: 'Box box' }, trim: 'f1kerb' } }])),
+    banner: { f1flags: { name: 'Waving flags', draw: flags }, f1lights: { name: 'Start lights', draw: lights }, f1track: { name: 'Track and kerb', draw: track } },
     deco: { f1tyre: { name: 'Race tyre', draw: tyre } },
     plate: { f1carbon: { name: 'Carbon and stripe', draw: plate } },
     frame: { f1wings: { name: 'Front and rear wing', draw: wings } },
@@ -93,7 +93,11 @@
     pet: { racer: { name: 'Race car', about: 'Parked on your dock. Launches off one end and comes back in from the other, bounces on its springs to music, flashes its rain light when someone calls, and sleeps late at night. Click it for a burnout.', coats: COATS, svg: car, w: 172, h: 50, hides: true, fidget: ['steer', 'rev'] } },
     font: { barlow: ['Barlow', 800, .98] },
     css: `@font-face { font-family: Barlow; src: url(../assets/fonts/barlow.woff2); font-weight: 800; font-style: normal; }
-.f1ban { position: absolute; inset: 0; background: center/cover; }
+.f1ban { position: absolute; inset: 0; overflow: hidden; container-type: size; }
+.f1ban i { position: absolute; left: 50%; top: 50%; width: max(100cqw, 174.420cqh); aspect-ratio: 600/344; translate: -50% -50%; background: 0 0/100% auto no-repeat; }
+.f1ban .loop { animation: f1wave 2.6s steps(40, jump-none) infinite; } @keyframes f1wave { to { background-position: 0 100%; } }
+.f1ban .lit { opacity: 0; animation: 9s infinite; }
+${[1, 2, 3, 4, 5].map(i => `.f1ban .lit:nth-child(${i + 1}) { animation-name: f1lit${i}; } @keyframes f1lit${i} { 0%, ${i * 9}% { opacity: 0; } ${i * 9 + .6}%, 72% { opacity: 1; } 72.600%, 100% { opacity: 0; } }`).join('\n')}
 /* The lights */
 .gantry .lamp { opacity: 0; } .gantry.go .lamp { opacity: 1; transition: opacity .06s calc(var(--i) * .8s); }
 /* The car */
@@ -107,7 +111,7 @@
 .racer.rev .body { animation: f1shake .07s linear 14 alternate; } .racer.steer .body { transform: rotate(-.7deg); transition: transform .3s; }
 .sleep .racer .body { filter: brightness(.55) saturate(.8); } .sleep .racer .zz { opacity: .9; } .sleep .racer .rainlight { animation: f1blink 3.6s steps(1) infinite; } @keyframes f1blink { 0%, 88% { opacity: 0; } 89%, 100% { opacity: .8; } }
 .happy .racer .fast, .happy .racer .puffs { opacity: 1; } .happy .racer .still { opacity: 0; } .happy .racer .fast { animation: none; } .happy .racer .body { animation: f1shake .06s linear infinite alternate; } .racer .puff { transform-box: fill-box; transform-origin: 20% 80%; } .happy .racer .puff { animation: f1puff .9s calc(var(--i) * .11s) ease-out infinite; } @keyframes f1puff { from { transform: scale(.2); opacity: .9; } to { transform: translate(34px, -16px) scale(1.7); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .racer .run, .racer .fast { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .racer .run, .racer .fast, .f1ban i { animation: none; } }
 /* Machined corners and team lettering for the whole set */
 .t-f1 { --k: #050506; --drop: 0 0 0 1.5px rgba(0,0,0,.85), 0 10px 24px -8px rgba(0,0,0,.6); }
 .t-f1 .w { border-radius: 9px; } .t-f1 #dock { border-radius: 13px; box-shadow: 0 0 0 1.5px rgba(0,0,0,.9), 0 10px 26px -8px rgba(0,0,0,.7); padding-bottom: 15px; } .t-f1 #trim { overflow: hidden; border-radius: 13px; } .t-f1 .profile .rows, .t-f1 .cnt { border-radius: 7px; }
